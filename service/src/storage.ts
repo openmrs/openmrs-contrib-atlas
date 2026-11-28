@@ -29,7 +29,7 @@ function pathIn(root: string, name: string): string {
  * Writes to a temporary file beside the target, then renames it into place, so a reader gets
  * the old file or the new one whole, never part of either (specs/snapshot-publishing).
  */
-async function writeWhole(root: string, name: string, body: string | Buffer): Promise<void> {
+export async function writeWhole(root: string, name: string, body: string | Buffer): Promise<void> {
   const path = pathIn(root, name);
   await mkdir(dirname(path), { recursive: true });
   const temp = join(dirname(path), `.${basename(path)}.${randomUUID()}.tmp`);

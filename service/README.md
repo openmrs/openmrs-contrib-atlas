@@ -32,18 +32,24 @@ next run; a run still going when the next is due is skipped (`job-skipped`), and
 logged as `job-failed`. If the container is down at 03:00, that night's run is missed and the
 next one catches up. `SCHEDULED_JOBS=off` turns both jobs off, for local development.
 
+After the nightly publish, whatever its result, the service draws the four world images (see
+"World images" below). When the data folder has none yet, it also draws them a minute after
+starting, unless `SCHEDULED_JOBS=off`.
+
 ### The site and the published files
 
 The service serves the map site and the published files itself, on the site's own origin:
 
-| Path                                                         | What                                   | Cache-Control                                |
-| ------------------------------------------------------------ | -------------------------------------- | -------------------------------------------- |
-| `/`, `/reminder`                                             | The map and reminder pages (`WEB_DIR`) | `no-cache`, with the Content-Security-Policy |
-| `/assets/*`                                                  | Vite's hashed bundles                  | `public, max-age=31536000, immutable`        |
-| Other site files (icons, badges)                             |                                        | `public, max-age=3600`                       |
-| `/data/atlas.json`, `markers.csv`, `markers.geojson`, `/rss` | Published files (`DATA_DIR`)           | `public, max-age=300`                        |
-| `/data/logos/<name>`                                         | Logos                                  | `public, max-age=31536000`                   |
-| `/data/cards/<name>`                                         | Social cards                           | as in the table below                        |
+| Path                                                         | What                                     | Cache-Control                                |
+| ------------------------------------------------------------ | ---------------------------------------- | -------------------------------------------- |
+| `/`, `/reminder`                                             | The map and reminder pages (`WEB_DIR`)   | `no-cache`, with the Content-Security-Policy |
+| `/assets/*`                                                  | Vite's hashed bundles                    | `public, max-age=31536000, immutable`        |
+| Other site files (icons, badges)                             |                                          | `public, max-age=3600`                       |
+| `/data/atlas.json`, `markers.csv`, `markers.geojson`, `/rss` | Published files (`DATA_DIR`)             | `public, max-age=300`                        |
+| `/data/logos/<name>`                                         | Logos                                    | `public, max-age=31536000`                   |
+| `/data/cards/<name>`                                         | Social cards                             | as in the table below                        |
+| `/data/world/<name>`                                         | World images and their manifest          | `public, max-age=3600` (manifest: 300)       |
+| `/world`                                                     | The page the world images are drawn from | `no-cache`, with the Content-Security-Policy |
 
 Nothing else in `DATA_DIR` is served: `history/` and any other path answer `404`. Addresses
 ending in `.html` redirect to the clean address (`/reminder.html` to `/reminder`). Every response
@@ -93,7 +99,7 @@ Untrusted input (specs/marker-editing, specs/user-sign-in):
   Counts are kept in memory for the current UTC day only, so a restart resets them.
 - **Logo addresses.** Through the API, `logo_url` must be blank or under `<SITE_URL>/data/logos/`,
   where uploads go. Admins can still type any address in the sheet. To move every address from
-  one place to another (the old bucket, say), see "Moving logo addresses" below.
+  one place to another, see "Moving logo addresses" below.
 - **Logo sweep.** The nightly publish deletes files in `logos/` that no `markers` row uses, of
   any status, once they are more than a day old (log event `logos-swept`). It deletes nothing if
   that would be more than 20 files, or more than half the folder (when over 5 files), or if the
@@ -128,7 +134,7 @@ run one at a time through a queue in memory, so each environment must run **one 
 ### Files in the data folder
 
 Every file the service writes is in `DATA_DIR` (`/atlas_data` in the image, a volume the host
-backs up), under the names the Cloud Storage bucket used:
+backs up):
 
 | File                        | Served at                                  |
 | --------------------------- | ------------------------------------------ |
@@ -139,6 +145,7 @@ backs up), under the names the Cloud Storage bucket used:
 | `history/atlas-<time>.json` | not served (the nightly run keeps 90 days) |
 | `logos/<name>.webp`         | `/data/logos/<name>.webp`                  |
 | `cards/…`                   | `/data/cards/…`                            |
+| `world/…`                   | `/data/world/…`                            |
 
 Each file is written to a temporary file beside it and then renamed into place, so a visitor
 gets the old file or the new one whole, never part of one.
@@ -162,6 +169,32 @@ a minute, and never the sheet. When a marker or its card is missing from what's 
 read both again (at most every 5 seconds, shared by concurrent requests), so a marker shared the
 moment it is added previews correctly: LinkedIn and Facebook keep the first answer for days. Pages
 are cached for 5 minutes, and 404s for 1 minute.
+
+### World images
+
+Four images of the whole world, for slides and pages that link to them (specs/map-export), drawn
+nightly at fixed names:
+
+| File                                        | Size                                   |
+| ------------------------------------------- | -------------------------------------- |
+| `world/openmrs-atlas-world-1080p-light.png` | 1920 × 1080                            |
+| `world/openmrs-atlas-world-4k-light.png`    | 3840 × 2160                            |
+| `world/openmrs-atlas-world-1080p-dark.png`  | 1920 × 1080                            |
+| `world/openmrs-atlas-world-4k-dark.png`     | 3840 × 2160                            |
+| `world/manifest.json`                       | when they were last drawn (`drawn_at`) |
+
+They show the map as the site draws it, fitted to the world, with a caption and the map
+attribution. The service draws them by opening its own `/world` page (`web/world.html`) in
+headless Chromium, at `http://127.0.0.1:<PORT>`, one image at a time. The light images use the
+site's map style, and the dark ones OpenFreeMap's `dark` style
+(`VITE_MAP_DARK_STYLE_URL`). The caption's address is the build's `VITE_SITE_URL`.
+
+- Log events: `world-images` (drawn, with `ms`), `world-images-failed` (with a reason; the
+  previous images stay), and `world-images-skipped` (nothing published yet, or a drawing already
+  running).
+- The manifest is written last, so it always describes a complete set.
+- Drawing takes about 15 seconds and up to about 1.1 GB of memory, most of it while drawing a 4K
+  image.
 
 ### Website badges
 

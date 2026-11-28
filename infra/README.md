@@ -68,6 +68,12 @@ In the container:
   two containers would overwrite each other.
 - The service runs its own daily jobs: the nightly publish at 03:00 UTC and the reminders at
   14:00 UTC (service/README.md, "Daily jobs").
+- **World images.** After the nightly publish, the service draws four images of the whole world
+  with headless Chromium, which the image includes (about 640 MB of its size), and serves them at
+  `/data/world/openmrs-atlas-world-<1080p|4k>-<light|dark>.png`. Drawing takes about 15 seconds
+  and up to about 1.1 GB of memory, so a host needs that much free at 03:00 UTC. If it fails,
+  yesterday's images stay and the log says `world-images-failed` (service/README.md, "World
+  images").
 - Logs are one JSON object per line on standard output: `docker logs`.
 
 ### Settings

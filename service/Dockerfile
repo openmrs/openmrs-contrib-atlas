@@ -42,6 +42,14 @@ COPY migration/package.json migration/
 COPY apps-script/package.json apps-script/
 RUN npm ci --omit=dev --workspace service --ignore-scripts && npm cache clean --force
 
+# Headless Chromium, which draws the nightly world images from the service's own world page
+# (specs/map-export). Playwright's headless-only build, with the libraries and fonts it needs,
+# at the version the service's playwright-core expects. Readable by the node user.
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+RUN node node_modules/playwright-core/cli.js install --with-deps --only-shell chromium \
+    && chmod -R a+rX /ms-playwright \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY shared/src shared/src
 COPY service/src service/src
 # Fonts and the logo for social cards.

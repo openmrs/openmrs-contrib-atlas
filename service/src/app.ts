@@ -41,6 +41,8 @@ export interface AppDeps {
   site?: SiteConfig;
   /** What /health reports: the environment the image was built for, and its commit. */
   about?: { environment?: string; commit?: string };
+  /** Draws the world images; run after the nightly publish only (specs/map-export). */
+  worldImages?: () => Promise<unknown>;
 }
 
 /** Cards drawn by a publish that isn't the nightly one (specs/social-cards). */
@@ -226,7 +228,12 @@ export function createApp(input: AppDeps) {
 
   /** The daily jobs, for the service's own timer (scheduler.ts) and tests. */
   const jobs = {
-    nightlyPublish: () => runPublish("scheduler", false),
+    // The world images follow the nightly publish, whatever it did: they show what's published.
+    nightlyPublish: async () => {
+      const result = await runPublish("scheduler", false);
+      await deps.worldImages?.();
+      return result;
+    },
     reminders: () => runReminderJob("scheduler"),
   };
   return Object.assign(app, { jobs });

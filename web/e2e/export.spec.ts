@@ -78,3 +78,43 @@ test.describe("Image download of the current view", () => {
     expect(pngSize(await readFile(await download.path())).width).toBeGreaterThan(0);
   });
 });
+
+// specs/map-export, "World images in the Download panel".
+test.describe("World images", () => {
+  test("Scenario: Choosing a world image: links to the four stable addresses", async ({ page }) => {
+    await page.route("**/e2e/world/manifest.json", (route) =>
+      route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({ drawn_at: "2026-10-31T15:00:30Z", images: [] }),
+      }),
+    );
+    await page.goto("/");
+    await mapIdle(page);
+    await page.getByRole("button", { name: "Download" }).click();
+    const panel = page.getByRole("complementary", { name: "Download" });
+    await expect(panel.getByText("World images")).toBeVisible();
+    await expect(panel.getByText(/Last drawn October 31, 2026/)).toBeVisible();
+    for (const [theme, label] of [
+      ["light", "Light"],
+      ["dark", "Dark"],
+    ] as const) {
+      for (const [size, sizeLabel] of [
+        ["1080p", "1080p"],
+        ["4k", "4K"],
+      ] as const) {
+        await expect(
+          panel.getByRole("link", { name: `${label} world image, ${sizeLabel}` }),
+        ).toHaveAttribute("href", `/e2e/world/openmrs-atlas-world-${size}-${theme}.png`);
+      }
+    }
+  });
+
+  test("Scenario: Not drawn yet", async ({ page }) => {
+    await page.goto("/");
+    await mapIdle(page);
+    await page.getByRole("button", { name: "Download" }).click();
+    const panel = page.getByRole("complementary", { name: "Download" });
+    await expect(panel.getByText(/aren't ready yet/)).toBeVisible();
+    await expect(panel.getByRole("link")).toHaveCount(0);
+  });
+});

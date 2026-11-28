@@ -396,6 +396,23 @@ button:disabled {
   gap: 6px;
   align-items: flex-start;
 }
+/* The world images: Light and Dark, each with its sizes (specs/map-export). */
+.world-images {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+.world-images li {
+  display: flex;
+  gap: 12px;
+}
+.world-images span {
+  min-width: 40px;
+}
 .download-panel legend {
   font-weight: 600;
   margin-bottom: 4px;

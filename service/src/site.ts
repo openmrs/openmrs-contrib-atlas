@@ -99,9 +99,12 @@ export const COMMON_HEADERS = {
   "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
 } as const;
 
-/** The headers for the site's two pages (the e2e tests run under these too). */
+/**
+ * The headers for the site's pages (the e2e tests run under these too). The world page, which
+ * draws the world images, uses the map page's policy (specs/map-export).
+ */
 export function pageHeaders(
-  page: "index.html" | "reminder.html",
+  page: "index.html" | "reminder.html" | "world.html",
   keycloakIssuer?: string,
 ): Record<string, string> {
   return {
@@ -117,13 +120,18 @@ export function dataFile(path: string): string | undefined {
   if (PUBLISHED.has(path)) return path;
   const [folder, name, ...rest] = path.split("/");
   if (rest.length > 0 || !name || !SAFE_NAME.test(name)) return undefined;
-  return folder === "logos" || folder === "cards" ? `${folder}/${name}` : undefined;
+  return folder === "logos" || folder === "cards" || folder === "world"
+    ? `${folder}/${name}`
+    : undefined;
 }
 
 function dataCache(name: string): string {
   if (name.startsWith("logos/")) return CACHE.logo;
   if (name === "cards/world.png") return CACHE.world;
   if (name === "cards/manifest.json") return CACHE.published;
+  // Redrawn nightly at the same names (specs/map-export, "World images have stable addresses").
+  if (name === "world/manifest.json") return CACHE.published;
+  if (name.startsWith("world/")) return CACHE.world;
   if (name.startsWith("cards/")) return CACHE.immutable;
   return CACHE.published;
 }
@@ -194,6 +202,7 @@ export function mountSite(app: Hono, config: SiteConfig): void {
   const pages: Record<string, Record<string, string>> = {
     "index.html": pageHeaders("index.html", config.keycloakIssuer),
     "reminder.html": pageHeaders("reminder.html", config.keycloakIssuer),
+    "world.html": pageHeaders("world.html", config.keycloakIssuer),
   };
   app.get("*", async (c) => {
     let name: string;

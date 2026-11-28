@@ -6,6 +6,7 @@ import { ExportTooLargeError, maxImageSide, renderPng, type Scale } from "../exp
 import { track } from "../lib/analytics.ts";
 import type { LegendEntry } from "../lib/colours.ts";
 import { useEscape } from "./useEscape.ts";
+import { WorldImages } from "./WorldImages.tsx";
 
 interface Props {
   map: MapLibreMap | null;
@@ -135,6 +136,8 @@ export function DownloadPanel({
           {busy ? "Creating image…" : "Download image"}
         </button>
       </fieldset>
+
+      <WorldImages />
 
       <fieldset>
         <legend>All published data</legend>

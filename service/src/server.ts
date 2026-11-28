@@ -7,6 +7,7 @@ import { emailAllowlist, mandrillMailer } from "./mailer.ts";
 import { googleSheetStore } from "./sheets.ts";
 import { jobsOff, startScheduler } from "./scheduler.ts";
 import { folderStores } from "./storage.ts";
+import { drawIfMissing, drawWorldImages } from "./world.ts";
 
 function required(name: string): string {
   const value = process.env[name];
@@ -26,6 +27,7 @@ const sheet = googleSheetStore(sheetId);
 const siteUrl = required("SITE_URL");
 /** Published files, cards and logos: a volume in production (specs/deployment). */
 const dataDir = process.env.DATA_DIR || "/atlas_data";
+const port = Number(process.env.PORT ?? 8080);
 const files = folderStores(dataDir, siteUrl);
 const issuer = process.env.KEYCLOAK_ISSUER;
 const clientId = process.env.KEYCLOAK_CLIENT_ID;
@@ -73,6 +75,7 @@ const app = createApp({
   },
   about: { environment, commit },
   auth: { publishSecret: required("PUBLISH_SECRET") },
+  worldImages: () => drawWorldImages({ dataDir, baseUrl: `http://127.0.0.1:${port}` }),
 });
 
 // The nightly publish and the daily reminders (specs/deployment). Off for local development.
@@ -83,7 +86,10 @@ if (jobsOff(process.env.SCHEDULED_JOBS)) {
     { name: "nightly-publish", hourUtc: 3, run: app.jobs.nightlyPublish },
     { name: "reminders", hourUtc: 14, run: app.jobs.reminders },
   ]);
+  // A new data folder has no world images until the night; draw them soon after starting.
+  void drawIfMissing(dataDir, () =>
+    drawWorldImages({ dataDir, baseUrl: `http://127.0.0.1:${port}` }),
+  );
 }
 
-const port = Number(process.env.PORT ?? 8080);
 serve({ fetch: app.fetch, port }, () => console.log(`atlas service listening on ${port}`));

@@ -143,6 +143,49 @@ describe("Publish endpoint is protected", () => {
   });
 });
 
+// specs/map-export, "World images are redrawn nightly".
+describe("world images", () => {
+  function withWorld(rows: Cell[][], published?: number) {
+    const order: string[] = [];
+    const sheet = new FakeSheet(rows);
+    const bucket = new FakeBucket(published);
+    const app = createApp({
+      sheet,
+      snapshots: bucket,
+      auth,
+      now: () => now,
+      siteUrl: SITE,
+      worldImages: async () => {
+        order.push(`world after ${bucket.files.size ? "publish" : "nothing"}`);
+      },
+    });
+    const call = () =>
+      app.request("/publish", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${auth.publishSecret}` },
+      });
+    return { order, call, nightly: app.jobs.nightlyPublish };
+  }
+
+  it("Scenario: Next morning: draws them after the nightly publish", async () => {
+    const { order, nightly } = withWorld([markerRow(1)]);
+    expect(await nightly()).toMatchObject({ status: "published" });
+    expect(order).toEqual(["world after publish"]);
+  });
+
+  it("draws them even when the nightly publish is refused, from what is still published", async () => {
+    const { order, nightly } = withWorld([markerRow(1)], 100);
+    expect(await nightly()).toMatchObject({ status: "refused" });
+    expect(order).toHaveLength(1);
+  });
+
+  it("never draws them after a publish from the sheet", async () => {
+    const { order, call } = withWorld([markerRow(1)]);
+    expect((await call()).status).toBe(200);
+    expect(order).toEqual([]);
+  });
+});
+
 describe("history pruning", () => {
   it("only the nightly publish prunes history, back 90 days", async () => {
     const bucket = new PruningBucket();

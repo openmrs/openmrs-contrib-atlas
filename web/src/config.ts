@@ -1,4 +1,4 @@
-import { DEFAULT_MAP_STYLE_URL } from "./mapStyle.ts";
+import { DEFAULT_MAP_DARK_STYLE_URL, DEFAULT_MAP_STYLE_URL } from "./mapStyle.ts";
 
 const env = import.meta.env;
 
@@ -11,6 +11,11 @@ export const config = {
   /** Snapshot file name under dataBaseUrl; dev can switch to live.json. */
   dataFile: (env.VITE_DATA_FILE as string | undefined) || "atlas.json",
   mapStyleUrl: (env.VITE_MAP_STYLE_URL as string | undefined) || DEFAULT_MAP_STYLE_URL,
+  /** The dark base map for the dark world images (specs/map-export). */
+  mapDarkStyleUrl:
+    (env.VITE_MAP_DARK_STYLE_URL as string | undefined) || DEFAULT_MAP_DARK_STYLE_URL,
+  /** The public site, such as https://atlas.openmrs.org, for the world images' caption. */
+  siteUrl: (env.VITE_SITE_URL as string | undefined) || "",
   /** Google Analytics 4 measurement id; empty disables analytics. */
   gaId: (env.VITE_GA_ID as string | undefined) || "",
   /** The service's API, on the site's own origin. */

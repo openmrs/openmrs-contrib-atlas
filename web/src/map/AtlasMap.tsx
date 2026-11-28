@@ -19,6 +19,8 @@ interface Props {
   /** The visible area, once the map is ready and whenever it stops moving. */
   onBoundsChange?: (bounds: Bounds) => void;
   onReady?: (map: MapLibreMap) => void;
+  /** The base map; the site's own by default. The world images also draw a dark one. */
+  styleUrl?: string;
 }
 
 // MapLibre 6 loads its worker from a separate file; ship it as an asset and say where it is.
@@ -38,6 +40,7 @@ export function AtlasMap({
   onViewChange,
   onBoundsChange,
   onReady,
+  styleUrl = config.mapStyleUrl,
 }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -52,7 +55,7 @@ export function AtlasMap({
     const view = initialView ?? worldView(container.current!.clientWidth);
     const map = new maplibregl.Map({
       container: container.current!,
-      style: config.mapStyleUrl,
+      style: styleUrl,
       center: [view.lng, view.lat],
       zoom: view.zoom,
       attributionControl: { compact: false },

@@ -13,7 +13,36 @@ export interface ImageOptions {
   legend?: LegendEntry[];
   /** Printed when set. */
   date?: Date;
+  /** A line bottom-left, such as the world images' counts and address (specs/map-export). */
+  caption?: string;
+  /** Overlay colours to suit the base map; light by default. */
+  theme?: OverlayTheme;
 }
+
+export type OverlayTheme = "light" | "dark";
+
+/** Colours for each theme. `water` fills any space around the world, as the base map would. */
+const THEMES: Record<
+  OverlayTheme,
+  { panel: string; shadow: string; ink: string; quiet: string; strip: string; water: string }
+> = {
+  light: {
+    panel: "rgba(255,255,255,0.92)",
+    shadow: "rgba(16,24,40,0.15)",
+    ink: "#1f2933",
+    quiet: "#5f6b7a",
+    strip: "rgba(255,255,255,0.8)",
+    water: "rgb(158, 189, 255)",
+  },
+  dark: {
+    panel: "rgba(28,30,34,0.9)",
+    shadow: "rgba(0,0,0,0.4)",
+    ink: "#e8ecf1",
+    quiet: "#aab4c0",
+    strip: "rgba(20,22,26,0.8)",
+    water: "rgb(27, 27, 29)",
+  },
+};
 
 export class ExportTooLargeError extends Error {
   constructor() {
@@ -92,7 +121,7 @@ export async function renderPng(map: MapLibreMap, options: ImageOptions): Promis
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new ExportTooLargeError();
     // The base map's water, for the space above and below the world on a tall screen.
-    ctx.fillStyle = "rgb(158, 189, 255)";
+    ctx.fillStyle = THEMES[options.theme ?? "light"].water;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(mapCanvas, 0, 0);
     ctx.scale(scale, scale);
@@ -120,14 +149,21 @@ function attributionText(map: MapLibreMap): string {
   return text || "© OpenStreetMap contributors";
 }
 
-const INK = "#1f2933";
-const QUIET = "#5f6b7a";
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
 
-function panel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) {
+type Colours = (typeof THEMES)[OverlayTheme];
+
+function panel(
+  ctx: CanvasRenderingContext2D,
+  colours: Colours,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
   ctx.save();
-  ctx.fillStyle = "rgba(255,255,255,0.92)";
-  ctx.shadowColor = "rgba(16,24,40,0.15)";
+  ctx.fillStyle = colours.panel;
+  ctx.shadowColor = colours.shadow;
   ctx.shadowBlur = 8;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 8);
@@ -135,14 +171,17 @@ function panel(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h
   ctx.restore();
 }
 
-/** Draws in CSS pixels; the context is already scaled. */
-function drawOverlays(
+/** Draws in CSS pixels; the context is already scaled. Exported for tests. */
+export function drawOverlays(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
   options: ImageOptions,
   attribution: string,
 ) {
+  const colours = THEMES[options.theme ?? "light"];
+  const INK = colours.ink;
+  const QUIET = colours.quiet;
   const title = options.title?.trim();
   if (title || options.date) {
     ctx.font = `600 22px ${FONT}`;
@@ -151,7 +190,7 @@ function drawOverlays(
     const dateText = options.date ? dateFormat.format(options.date) : "";
     const dateWidth = dateText ? ctx.measureText(dateText).width : 0;
     const boxH = (title ? 30 : 0) + (dateText ? 22 : 0) + 16;
-    panel(ctx, 16, 16, Math.max(titleWidth, dateWidth) + 32, boxH);
+    panel(ctx, colours, 16, 16, Math.max(titleWidth, dateWidth) + 32, boxH);
     let y = 16 + 8;
     if (title) {
       ctx.font = `600 22px ${FONT}`;
@@ -166,6 +205,18 @@ function drawOverlays(
     }
   }
 
+  const caption = options.caption?.trim();
+  // Above the attribution strip, bottom-left.
+  const captionH = caption ? 30 : 0;
+  if (caption) {
+    ctx.font = `15px ${FONT}`;
+    const w = ctx.measureText(caption).width + 24;
+    const y = height - captionH - 26;
+    panel(ctx, colours, 16, y, w, captionH);
+    ctx.fillStyle = INK;
+    ctx.fillText(caption, 28, y + 20);
+  }
+
   if (options.legend && options.legend.length > 0) {
     ctx.font = `13px ${FONT}`;
     const rowH = 20;
@@ -173,8 +224,8 @@ function drawOverlays(
     const boxW = textW + 52;
     const boxH = options.legend.length * rowH + 16;
     const x = 16;
-    const y = height - boxH - 36;
-    panel(ctx, x, y, boxW, boxH);
+    const y = height - boxH - 36 - (caption ? captionH + 8 : 0);
+    panel(ctx, colours, x, y, boxW, boxH);
     options.legend.forEach((entry, i) => {
       const cy = y + 8 + i * rowH + rowH / 2;
       ctx.beginPath();
@@ -189,7 +240,7 @@ function drawOverlays(
   // Attribution is always included (specs/map-export, "Image options").
   ctx.font = `11px ${FONT}`;
   const attrW = ctx.measureText(attribution).width + 12;
-  ctx.fillStyle = "rgba(255,255,255,0.8)";
+  ctx.fillStyle = colours.strip;
   ctx.fillRect(width - attrW, height - 18, attrW, 18);
   ctx.fillStyle = INK;
   ctx.fillText(attribution, width - attrW + 6, height - 5);

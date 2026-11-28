@@ -22,6 +22,7 @@ beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "atlas-site-"));
   await put("web/index.html", "<!doctype html><title>Atlas</title>");
   await put("web/reminder.html", "<!doctype html><title>Reminder</title>");
+  await put("web/world.html", "<!doctype html><title>World</title>");
   await put("web/assets/main-abc123.js", "console.log('atlas');".repeat(100));
   await put("web/assets/maplibre-gl-worker-abc123.mjs", "self.onmessage = () => {};");
   await put("web/assets/thing-abc123.xyz", "a type the service doesn't know");
@@ -35,6 +36,10 @@ beforeAll(async () => {
   await put("data/logos/a.webp", "webp");
   await put("data/cards/m1-abc.png", "png");
   await put("data/cards/world.png", "png");
+  for (const size of ["1080p", "4k"])
+    for (const theme of ["light", "dark"])
+      await put(`data/world/openmrs-atlas-world-${size}-${theme}.png`, "png");
+  await put("data/world/manifest.json", JSON.stringify({ drawn_at: "2026-11-28T03:00:30Z" }));
   await put("data/secret.txt", "not public");
   app = createApp({
     sheet: new FakeSheet(),
@@ -217,5 +222,46 @@ describe("Content-Security-Policy (specs/deployment)", () => {
       staging.replaceAll("https://id-stg.openmrs.org", "KEYCLOAK"),
     );
     expect(production).not.toContain("id-stg");
+  });
+});
+
+// specs/map-export, "World images have stable addresses".
+describe("world images", () => {
+  it.each([
+    "openmrs-atlas-world-1080p-light.png",
+    "openmrs-atlas-world-1080p-dark.png",
+    "openmrs-atlas-world-4k-light.png",
+    "openmrs-atlas-world-4k-dark.png",
+  ])("serves %s as a PNG, cached for an hour", async (name) => {
+    const res = await get(`/data/world/${name}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("image/png");
+    expect(res.headers.get("Cache-Control")).toBe(CACHE.world);
+  });
+
+  it("serves the manifest with the published files' caching", async () => {
+    const res = await get("/data/world/manifest.json");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe(CACHE.published);
+  });
+
+  it("answers 404 for unknown names and paths that leave the folder", async () => {
+    for (const path of [
+      "/data/world/nothing.png",
+      "/data/world/../secret.txt",
+      "/data/world/%2e%2e/secret.txt",
+      "/data/world/a/b.png",
+    ]) {
+      expect((await get(path)).status).toBe(404);
+    }
+  });
+
+  it("serves the world page at /world with the map page's policy, never cached", async () => {
+    const res = await get("/world");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe(CACHE.page);
+    expect(res.headers.get("Content-Security-Policy")).toBe(
+      contentSecurityPolicy(STAGING_KEYCLOAK),
+    );
   });
 });
