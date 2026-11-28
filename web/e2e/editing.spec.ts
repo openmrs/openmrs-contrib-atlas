@@ -823,6 +823,9 @@ test.describe("Manage editors and transfer", () => {
     await typeId(page, "New owner's OpenMRS ID", "carol");
     await page.getByRole("button", { name: "Offer ownership" }).click();
     await expect(page.getByText("Waiting for carol to accept")).toBeVisible();
+    // specs/marker-ownership, "Offer made": the owner is told carol will be emailed.
+    await expect(page.getByText("We've emailed them")).toBeVisible();
+    await expect(page.getByText(/let them know/)).toHaveCount(0);
     await page.getByRole("button", { name: "Cancel offer" }).click();
     await expect(page.getByLabel("New owner's OpenMRS ID")).toBeVisible();
   });

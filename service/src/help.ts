@@ -31,3 +31,20 @@ function signInInstead(siteUrl: string): string {
 export const signInInsteadText = (siteUrl: string) => signInInstead(siteUrl);
 
 export const signInInsteadHtml = (siteUrl: string) => escapeHtml(signInInstead(siteUrl));
+
+/** A link in an HTML email, with its address and text escaped. */
+export const emailLink = (href: string, label: string) =>
+  `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`;
+
+/**
+ * An HTML email: its paragraphs (already HTML), then the no-reply line and any postscript.
+ * Shared by the claim and transfer emails.
+ */
+export const emailPage = (paragraphs: string[], postscript?: string) =>
+  [
+    '<!doctype html><html><body style="font-family: sans-serif; line-height: 1.5">',
+    ...paragraphs.map((p) => `<p>${p}</p>`),
+    `<p>${NO_REPLY_HTML}</p>`,
+    ...(postscript ? [`<p>${postscript}</p>`] : []),
+    "</body></html>",
+  ].join("\n");

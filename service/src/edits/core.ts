@@ -100,6 +100,22 @@ export const accountsUnavailable = () =>
     error: "We couldn't check OpenMRS IDs just now. Please try again shortly.",
   });
 
+/**
+ * Who to email about a transfer, and what (specs/marker-ownership, "Transfer emails"): the person
+ * who didn't act. The API sends it after the write and never returns it to the browser.
+ */
+export interface TransferNotice {
+  kind: "offered" | "accepted" | "declined";
+  /** The username to email. */
+  to: string;
+  /** The other person, named in the email. */
+  other: string;
+  marker_id: string;
+  name: string;
+  /** Offers only: when it lapses. */
+  expires_at?: string;
+}
+
 export interface PrivateRow extends RawRow {
   owner: string;
   editors: string[];

@@ -1,6 +1,12 @@
 import type { Accounts } from "./accounts.ts";
 import type { ClaimDecision } from "./edits/index.ts";
-import { NO_REPLY_HTML, NO_REPLY_TEXT, signInInsteadHtml, signInInsteadText } from "./help.ts";
+import {
+  NO_REPLY_TEXT,
+  emailLink,
+  emailPage,
+  signInInsteadHtml,
+  signInInsteadText,
+} from "./help.ts";
 import type { NoticeConfig } from "./notices.ts";
 import { escapeHtml } from "./html.ts";
 
@@ -12,18 +18,6 @@ import { escapeHtml } from "./html.ts";
 
 const markerUrl = (siteUrl: string, id: string) =>
   `${siteUrl.replace(/\/+$/, "")}/?marker=${encodeURIComponent(id)}`;
-
-const link = (href: string, label: string) =>
-  `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`;
-
-const page = (paragraphs: string[], postscript?: string) =>
-  [
-    '<!doctype html><html><body style="font-family: sans-serif; line-height: 1.5">',
-    ...paragraphs.map((p) => `<p>${p}</p>`),
-    `<p>${NO_REPLY_HTML}</p>`,
-    ...(postscript ? [`<p>${postscript}</p>`] : []),
-    "</body></html>",
-  ].join("\n");
 
 /** Message text as HTML: escaped, with its line breaks kept. */
 const quoted = (message: string) => escapeHtml(message).replace(/\r?\n/g, "<br>");
@@ -53,10 +47,10 @@ export function renderClaimNotice(
     NO_REPLY_TEXT,
     "",
   ].join("\n");
-  const html = page([
+  const html = emailPage([
     `${escapeHtml(claim.username)} has asked to become the owner of <strong>${escapeHtml(claim.name)}</strong> on the OpenMRS Atlas.`,
     `How they are connected to the site:<br><em>${quoted(claim.message)}</em>`,
-    `${link(url, "Approve or decline it on the map")} · ${link(config.sheetUrl, "Open the sheet")}`,
+    `${emailLink(url, "Approve or decline it on the map")} · ${emailLink(config.sheetUrl, "Open the sheet")}`,
   ]);
   return { subject, text, html };
 }
@@ -100,11 +94,11 @@ export function renderClaimDecision(decision: ClaimDecision, siteUrl: string) {
         signInInsteadText(siteUrl),
         "",
       ].join("\n"),
-      html: page(
+      html: emailPage(
         [
           `Your claim for <strong>${escapeHtml(name)}</strong> on the OpenMRS Atlas was approved. You are now its owner.`,
           "You can update it, add editors and keep it current from My markers.",
-          link(url, "See it on the map"),
+          emailLink(url, "See it on the map"),
         ],
         signInInsteadHtml(siteUrl),
       ),
@@ -124,11 +118,11 @@ export function renderClaimDecision(decision: ClaimDecision, siteUrl: string) {
       signInInsteadText(siteUrl),
       "",
     ].join("\n"),
-    html: page(
+    html: emailPage(
       [
         `Your claim for <strong>${escapeHtml(name)}</strong> on the OpenMRS Atlas was declined.`,
         ...(reason ? [`Reason: ${quoted(reason)}`] : []),
-        link(url, "See it on the map"),
+        emailLink(url, "See it on the map"),
       ],
       signInInsteadHtml(siteUrl),
     ),

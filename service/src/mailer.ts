@@ -5,7 +5,14 @@
  * the rest are withheld and logged by kind and marker. With no API key, email is off.
  */
 
-export type EmailKind = "reminder" | "notice" | "claim-notice" | "claim-decision";
+export type EmailKind =
+  | "reminder"
+  | "notice"
+  | "claim-notice"
+  | "claim-decision"
+  | "transfer-offer"
+  | "transfer-accepted"
+  | "transfer-declined";
 
 export interface Email {
   to: string;

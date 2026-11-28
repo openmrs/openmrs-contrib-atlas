@@ -16,6 +16,7 @@ import {
   offerGone,
   requireRecentSignIn,
   type MarkerResult,
+  type TransferNotice,
 } from "./core.ts";
 import { EditorBase } from "./editor-base.ts";
 
@@ -104,7 +105,16 @@ export class People extends EditorBase {
     const result = await this.restartClock(tabs, marker, {
       log: { person, action: "transfer-offer", fields: [{ field: "owner", from: priv.owner, to }] },
     });
-    return { ...result, offer_to: to };
+    const transfer: TransferNotice = {
+      kind: "offered",
+      to,
+      // The offer is always from the owner, even when an admin makes it.
+      other: normaliseUsername(priv.owner),
+      marker_id: id,
+      name: text(marker.cells.name),
+      expires_at: expires,
+    };
+    return { ...result, offer_to: to, transfer };
   }
 
   async cancelOffer(person: Person, id: string) {
@@ -124,7 +134,7 @@ export class People extends EditorBase {
     return { offer, marker };
   }
 
-  async accept(person: Person, id: string): Promise<MarkerResult> {
+  async accept(person: Person, id: string): Promise<MarkerResult & { transfer: TransferNotice }> {
     const tabs = await this.tabs();
     const { offer, marker } = this.recipientOffer(tabs, person, id);
     const priv = tabs.privateOf(id);
@@ -144,13 +154,28 @@ export class People extends EditorBase {
       },
     });
     await this.clearOffers(tabs, id);
-    return result;
+    const transfer: TransferNotice = {
+      kind: "accepted",
+      to: normaliseUsername(offer.from),
+      other: person.username,
+      marker_id: id,
+      name: text(marker.cells.name),
+    };
+    return { ...result, transfer };
   }
 
-  async decline(person: Person, id: string) {
+  async decline(person: Person, id: string): Promise<{ transfer: TransferNotice }> {
     const tabs = await this.tabs();
-    this.recipientOffer(tabs, person, id);
+    const { offer, marker } = this.recipientOffer(tabs, person, id);
     await this.clearOffers(tabs, id);
     await this.log(person, id, "transfer-decline", []);
+    const transfer: TransferNotice = {
+      kind: "declined",
+      to: normaliseUsername(offer.from),
+      other: person.username,
+      marker_id: id,
+      name: text(marker.cells.name),
+    };
+    return { transfer };
   }
 }

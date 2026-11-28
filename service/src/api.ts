@@ -11,11 +11,12 @@ import {
   type MarkerResult,
 } from "./edits/index.ts";
 import { AccountsUnavailable, type Accounts } from "./accounts.ts";
-import { accountsUnavailable } from "./edits/index.ts";
+import { accountsUnavailable, type TransferNotice } from "./edits/index.ts";
 import type { PersonVerifier } from "./keycloak.ts";
 import { MAX_LOGO_BYTES, logoName, logoPrefix, processLogo, type LogoStore } from "./logos.ts";
 import { sendClaimDecisions, sendClaimNotice } from "./claims-mail.ts";
 import { sendNotice, type NoticeConfig } from "./notices.ts";
+import { sendTransferEmail } from "./transfer-mail.ts";
 import { ADDS_PER_DAY, DailyLimit, MinuteLimit, UPLOADS_PER_DAY } from "./limits.ts";
 import { publishSafely } from "./publishing.ts";
 import type { WriteQueue } from "./queue.ts";
@@ -136,6 +137,15 @@ export function createApi(deps: ApiDeps) {
     await sendClaimDecisions(deps.notices, deps.accounts, decisions);
   }
 
+  /**
+   * Emails the person a transfer concerns (specs/marker-ownership, "Transfer emails"), after the
+   * write and before the answer, like claim decisions. Failures are logged, never thrown.
+   */
+  async function tellTransfer(transfer: TransferNotice) {
+    if (!deps.notices) return;
+    await sendTransferEmail(deps.notices, deps.accounts, transfer);
+  }
+
   async function usernameFrom(c: { req: { json: () => Promise<unknown> } }): Promise<string> {
     const body = (await jsonBody(c)) as { username?: unknown } | null;
     if (typeof body?.username !== "string") {
@@ -250,7 +260,11 @@ export function createApi(deps: ApiDeps) {
 
   api.post("/markers/:id/transfer", small, async (c) => {
     const username = await usernameFrom(c);
-    return c.json(await write(() => editor.offer(c.get("person"), c.req.param("id"), username)));
+    const { transfer, ...result } = await write(() =>
+      editor.offer(c.get("person"), c.req.param("id"), username),
+    );
+    await tellTransfer(transfer);
+    return c.json(result);
   });
 
   api.delete("/markers/:id/transfer", async (c) => {
@@ -258,12 +272,19 @@ export function createApi(deps: ApiDeps) {
     return c.json({ ok: true });
   });
 
-  api.post("/markers/:id/transfer/accept", async (c) =>
-    c.json(await write(() => editor.accept(c.get("person"), c.req.param("id")))),
-  );
+  api.post("/markers/:id/transfer/accept", async (c) => {
+    const { transfer, ...result } = await write(() =>
+      editor.accept(c.get("person"), c.req.param("id")),
+    );
+    await tellTransfer(transfer);
+    return c.json(result);
+  });
 
   api.post("/markers/:id/transfer/decline", async (c) => {
-    await deps.queue.run(() => editor.decline(c.get("person"), c.req.param("id")));
+    const { transfer } = await deps.queue.run(() =>
+      editor.decline(c.get("person"), c.req.param("id")),
+    );
+    await tellTransfer(transfer);
     return c.json({ ok: true });
   });
 

@@ -68,7 +68,7 @@ export class MarkerEditor extends EditorBase {
     this.people.removeEditor(person, id, username);
   offer = (person: Person, id: string, username: string) => this.people.offer(person, id, username);
   cancelOffer = (person: Person, id: string) => this.people.cancelOffer(person, id);
-  accept = (person: Person, id: string): Promise<MarkerResult> => this.people.accept(person, id);
+  accept = (person: Person, id: string) => this.people.accept(person, id);
   decline = (person: Person, id: string) => this.people.decline(person, id);
 
   // Claims (claims.ts).

@@ -212,8 +212,9 @@ export function SharingControls({
           {offerTo ? (
             <>
               <p>
-                Waiting for {offerTo} to accept. Please let them know: they will find the offer in
-                My markers.
+                {/* The service emails them (specs/marker-ownership, "Transfer emails"). */}
+                Waiting for {offerTo} to accept. We've emailed them, and they'll also find the offer
+                in My markers.
               </p>
               {errorFor("transfer")}
               <button
