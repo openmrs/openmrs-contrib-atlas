@@ -25,6 +25,12 @@
   - check the form's hint;
   - if convenient, check a reminder to an allowlisted address for a marker without an organisation.
 
+## 4. Clear filters within reach
+
+- [x] 4.1 Add a second "Clear filters" button under the Filters heading, enabled only while a filter is on, as the bottom one is. Component test for both buttons' state and placement; the e2e "Hide old markers on request, then Clear filters" uses the top one without scrolling.
+- [x] 4.2 Run the checks, push to `main` and update `gode`.
+- [ ] 4.3 (manual) On staging, choose an organisation and clear it from the top.
+
 ## Workflow follow-up
 
 - Archive with its specs synced once 3.3 passes. Then propose `add-embeddable-map`, which builds on this filter.

@@ -295,8 +295,14 @@ test.describe("Filters", () => {
     await panel.getByLabel("Confirmed within").selectOption("2");
     await expect(stat(page, "implementations")).toHaveText("5");
     await expect(page).toHaveURL(/confirmed=2/);
-    await panel.getByRole("button", { name: "Clear filters" }).click();
+    // One at the top and one at the bottom; the top one is in reach without scrolling.
+    const clear = panel.getByRole("button", { name: "Clear filters" });
+    await expect(clear).toHaveCount(2);
+    await expect(clear.first()).toBeInViewport();
+    await clear.first().click();
     await expect(stat(page, "implementations")).toHaveText("8");
+    await expect(clear.first()).toBeDisabled();
+    await expect(clear.last()).toBeDisabled();
   });
 
   test("type and country filters apply to stats and legend", async ({ page }) => {

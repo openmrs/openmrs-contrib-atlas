@@ -337,6 +337,10 @@ button:disabled {
 .panel-header h2 {
   flex: 1;
 }
+.filter-panel .clear-top {
+  align-self: flex-start;
+  margin-bottom: 8px;
+}
 /* "<" back to My markers, flush with the panel's edge. */
 .icon-button.back {
   margin-left: -8px;

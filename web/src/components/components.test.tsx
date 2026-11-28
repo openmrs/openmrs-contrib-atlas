@@ -98,6 +98,33 @@ describe("Other values (specs/map-view)", () => {
     ).toEqual(["Bahmni", "Other", "Unknown"]);
   });
 
+  // specs/map-view, "Clear filters".
+  it("offers Clear filters at the top and the bottom, on only when a filter is", async () => {
+    const onChange = vi.fn();
+    const props = {
+      markers: [ampath],
+      order: { types: [], distributions: [], versions: [] },
+      lists: listsOf(snapshot),
+      onChange,
+      onClose: () => {},
+    };
+    const { rerender } = render(<FilterPanel {...props} filters={NO_FILTERS} />);
+    let buttons = screen.getAllByRole("button", { name: "Clear filters" });
+    expect(buttons).toHaveLength(2);
+    expect(buttons.every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
+    // The top one comes straight after the heading, before any filter.
+    expect(
+      buttons[0]!.compareDocumentPosition(screen.getByLabelText("Confirmed within")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    rerender(<FilterPanel {...props} filters={{ ...NO_FILTERS, countries: ["KE"] }} />);
+    buttons = screen.getAllByRole("button", { name: "Clear filters" });
+    expect(buttons.every((b) => !(b as HTMLButtonElement).disabled)).toBe(true);
+    await userEvent.click(buttons[0]!);
+    expect(onChange).toHaveBeenCalledWith(NO_FILTERS);
+  });
+
   // specs/map-view, "Filter by organisation".
   it("offers each organisation once, in its usual spelling, and ticks a link's other spelling", async () => {
     const onChange = vi.fn();

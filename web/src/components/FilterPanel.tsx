@@ -106,6 +106,18 @@ export function FilterPanel({ markers, order, lists, filters, onChange, onClose 
     );
   }
 
+  // At the top as well as the bottom, so it's in reach past a long list of organisations.
+  const clear = (className: string) => (
+    <button
+      type="button"
+      className={className}
+      disabled={!hasFilters(filters)}
+      onClick={() => onChange(NO_FILTERS)}
+    >
+      Clear filters
+    </button>
+  );
+
   return (
     <aside className="panel filter-panel" aria-label="Filters">
       <div className="panel-header">
@@ -114,6 +126,7 @@ export function FilterPanel({ markers, order, lists, filters, onChange, onClose 
           ×
         </button>
       </div>
+      {clear("secondary clear-top")}
       <label className="confirmed">
         Confirmed within
         <select
@@ -162,14 +175,7 @@ export function FilterPanel({ markers, order, lists, filters, onChange, onClose 
           ))}
         </fieldset>
       )}
-      <button
-        type="button"
-        className="secondary"
-        disabled={!hasFilters(filters)}
-        onClick={() => onChange(NO_FILTERS)}
-      >
-        Clear filters
-      </button>
+      {clear("secondary")}
     </aside>
   );
 }

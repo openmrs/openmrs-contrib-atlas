@@ -37,8 +37,8 @@
   - "Embed page": open `/embed?org=…` at 1024 × 600 and at 320 × 300, and check the pins, counts and strip link. Click a marker for the card, press Escape, and check scrolling over the map doesn't zoom it.
   - "Framed": a test page on another origin frames `/embed` and it shows; framing `/` is refused.
 - [x] 4.2 Run the format check, typecheck, lint, unit tests, the e2e suite and the build.
-- [ ] 4.3 Push to `main` and update `gode`.
-- [ ] 4.4 (manual) On staging:
+- [x] 4.3 Push to `main` and update `gode`.
+- [x] 4.4 (manual) On staging:
   - share a filtered view and open the link;
   - paste the embed snippet into a page on another site (a local HTML file served from any host works) and check the map, strip, card and links, on a desktop and a phone.
 
