@@ -68,7 +68,7 @@
 ## 6. Staging
 
 - [x] 6.1 Push to `main` and update `gode`. Within a few minutes of starting, the four images and the manifest exist, because the volume has none yet. Watch `docker stats` during the draw.
-- [ ] 6.2 (manual) Look at the four images on staging:
+- [x] 6.2 (manual) Look at the four images on staging:
   - the right sizes;
   - light and dark;
   - pins, clusters, fading and faint closed sites as on the map;

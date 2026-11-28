@@ -8,10 +8,10 @@ Work not yet proposed as an OpenSpec change. When an item is picked up, it becom
 
 - **Contact relay form (C7, Should).** Opt-in per marker: visitors write through a form relayed to
   the site contact, whose address is never shown. Off by default, including for migrated markers.
-- **Nightly world images (X2, Should).** 1080p and 4K, light and dark, at stable URLs for slides.
 - **Posts to OpenMRS Talk (X4, Could).** New sites posted automatically.
 
-Already built from this phase: headline stats (M9) and the RSS feed (X3).
+Already built from this phase: headline stats (M9), the RSS feed (X3) and nightly world images (X2,
+Atlas 4.2).
 
 ## Phase 4 · As demand shows (from the design spec)
 
@@ -27,7 +27,6 @@ Already built from this phase: headline stats (M9) and the RSS feed (X3).
 
 ## Smaller items deferred by earlier changes
 
-- Email when a transfer is offered or accepted.
 - Bounce and complaint handling beyond Mandrill's rejection list.
 - An Atom feed, or feeds filtered by country or type.
 - Find the source of the `MaxListenersExceededWarning` in the service's logs. The service runs with

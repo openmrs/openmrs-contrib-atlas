@@ -30,8 +30,8 @@
 ## 4. Checks and staging
 
 - [x] 4.1 Run the format check, typecheck, lint, unit tests, the e2e suite and the build.
-- [ ] 4.2 Push to `main` and update `gode`.
-- [ ] 4.3 (manual) On staging:
+- [x] 4.2 Push to `main` and update `gode`.
+- [x] 4.3 (manual) On staging:
   - accept an offer and see "Accepting…" at once;
   - as an owner signed in for more than 10 minutes, offer a transfer: one press, the password page, then "Waiting for … to accept" in view;
   - as `atlas-admin`, the same for an edit to someone else's marker and for a claim decline.
