@@ -186,9 +186,13 @@ docker run --rm -p 8080:8080 -v atlas-data:/atlas_data --env-file .env.staging a
 The service sends the headers itself ([`service/src/site.ts`](../service/src/site.ts),
 specs/deployment):
 
-- **The site's two pages** (`/` and `/reminder`) get an enforced Content-Security-Policy. It allows
+- **The site's pages** (`/`, `/reminder`, `/world` and `/embed`) get an enforced Content-Security-Policy. It allows
   only what the site uses: itself, OpenFreeMap, Nominatim, the environment's Keycloak (from
   `KEYCLOAK_ISSUER`) and Google Analytics.
+- **Framing:** only the Atlas may frame its pages (`frame-ancestors 'self'`), except the embed
+  page, `/embed`, which any site may frame (`frame-ancestors *`, specs/map-embed). That's safe
+  because the embed page has no sign-in, forms or actions, and its links open the Atlas in a new
+  tab.
 - **Everything** gets `X-Content-Type-Options: nosniff` and a `Permissions-Policy` that turns off
   unused device features.
 - **`Referrer-Policy`** is `strict-origin-when-cross-origin` on the map page and `no-referrer` on the

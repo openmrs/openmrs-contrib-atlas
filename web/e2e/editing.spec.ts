@@ -804,7 +804,7 @@ test.describe("Top bar and labels", () => {
       await mapIdle(page);
       const bar = page.locator(".topbar");
       const boxes = await bar
-        .locator("h1, .search, > button")
+        .locator("h1, .search, > button:visible")
         .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
       expect(boxes.length).toBe(5);
       const barBox = await bar.boundingBox();

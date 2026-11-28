@@ -1,0 +1,153 @@
+/* The embed page (specs/map-embed): the map fills the frame, with a strip and a card over it. */
+:root {
+  --ink: #1f2933;
+  --ink-quiet: #5f6b7a;
+  --surface: #ffffff;
+  --line: #d9dee4;
+  --accent: #00463f; /* OpenMRS green */
+  --shadow: 0 2px 10px rgba(16, 24, 40, 0.15);
+  --radius: 8px;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--surface);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root,
+.embed {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: var(--surface);
+}
+
+.embed {
+  position: relative;
+}
+
+.map {
+  width: 100%;
+  height: 100%;
+}
+
+.embed-strip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  width: fit-content;
+  max-width: calc(100% - 16px);
+  padding: 6px 10px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.embed-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 15px;
+}
+.embed-title:hover span {
+  text-decoration: underline;
+}
+
+.embed-counts,
+.embed-message {
+  color: var(--ink-quiet);
+}
+
+.embed-key summary {
+  cursor: pointer;
+  color: var(--ink-quiet);
+}
+.embed-key ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+.embed-key li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 0;
+}
+.embed-key[open] {
+  flex-basis: 100%;
+}
+
+.swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.2);
+  flex: none;
+}
+
+.embed-card {
+  position: absolute;
+  left: 8px;
+  bottom: 32px; /* above the attribution */
+  width: min(320px, calc(100% - 64px)); /* clear of the zoom buttons */
+  padding: 10px 36px 10px 12px;
+  background: var(--surface);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.embed-card h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+.embed-card p {
+  margin: 0 0 4px;
+  color: var(--ink-quiet);
+}
+.embed-card a {
+  color: var(--accent);
+  font-weight: 600;
+}
+.embed-close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--ink-quiet);
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

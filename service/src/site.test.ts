@@ -23,6 +23,7 @@ beforeAll(async () => {
   await put("web/index.html", "<!doctype html><title>Atlas</title>");
   await put("web/reminder.html", "<!doctype html><title>Reminder</title>");
   await put("web/world.html", "<!doctype html><title>World</title>");
+  await put("web/embed.html", "<!doctype html><title>Embed</title>");
   await put("web/assets/main-abc123.js", "console.log('atlas');".repeat(100));
   await put("web/assets/maplibre-gl-worker-abc123.mjs", "self.onmessage = () => {};");
   await put("web/assets/thing-abc123.xyz", "a type the service doesn't know");
@@ -128,6 +129,25 @@ describe("the map site", () => {
     expect(await res.text()).toContain("Reminder");
     expect(res.headers.get("Referrer-Policy")).toBe("no-referrer");
     expect(res.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'self'");
+  });
+
+  it("lets any site frame the embed page, and only that page (specs/map-embed)", async () => {
+    const res = await get("/embed?org=partners+in+health");
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain("Embed");
+    const policy = res.headers.get("Content-Security-Policy");
+    expect(policy).toContain("frame-ancestors *");
+    expect(policy).toBe(
+      contentSecurityPolicy(STAGING_KEYCLOAK).replace(
+        "frame-ancestors 'self'",
+        "frame-ancestors *",
+      ),
+    );
+    for (const path of ["/", "/reminder", "/world"]) {
+      expect((await get(path)).headers.get("Content-Security-Policy")).toContain(
+        "frame-ancestors 'self'",
+      );
+    }
   });
 
   it("redirects .html addresses to clean ones, keeping the query", async () => {

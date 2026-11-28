@@ -21,6 +21,11 @@ interface Props {
   onReady?: (map: MapLibreMap) => void;
   /** The base map; the site's own by default. The world images also draw a dark one. */
   styleUrl?: string;
+  /**
+   * Zoom only with Ctrl/⌘ and scroll, and pan with two fingers on touch, so a page framing the
+   * map still scrolls past it (specs/map-embed).
+   */
+  cooperativeGestures?: boolean;
 }
 
 // MapLibre 6 loads its worker from a separate file; ship it as an asset and say where it is.
@@ -41,6 +46,7 @@ export function AtlasMap({
   onBoundsChange,
   onReady,
   styleUrl = config.mapStyleUrl,
+  cooperativeGestures = false,
 }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -62,6 +68,7 @@ export function AtlasMap({
       canvasContextAttributes: { preserveDrawingBuffer: false },
       dragRotate: false,
       pitchWithRotate: false,
+      cooperativeGestures,
     });
     allowWorldView(map, Math.min(view.zoom, 0));
     map.jumpTo({ center: [view.lng, view.lat], zoom: view.zoom });

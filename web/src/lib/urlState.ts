@@ -74,6 +74,24 @@ export function parseUrlState(search: string): UrlState {
   return state;
 }
 
+/**
+ * The address of a view on the Atlas, or of its embed page: the map area, colouring and filters,
+ * without a selected marker, panel or sort (specs/map-embed). Without `view`, the embed fits the
+ * sites shown.
+ */
+export function viewLink(
+  state: Pick<UrlState, "view" | "colourBy" | "filters">,
+  origin: string,
+  page: "" | "embed" = "",
+): string {
+  const query = formatUrlState({
+    view: state.view,
+    colourBy: state.colourBy,
+    filters: state.filters,
+  });
+  return `${origin.replace(/\/$/, "")}/${page}${query}`;
+}
+
 export function formatUrlState(state: UrlState): string {
   const params = new URLSearchParams();
   if (state.marker) params.set("marker", state.marker);

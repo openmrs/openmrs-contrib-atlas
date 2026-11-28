@@ -19,8 +19,8 @@
 ## 3. Checks and staging
 
 - [x] 3.1 Run the format check, typecheck, lint, unit tests, the e2e suite and the build.
-- [ ] 3.2 Push to `main` and update `gode`.
-- [ ] 3.3 (manual) On staging:
+- [x] 3.2 Push to `main` and update `gode`.
+- [x] 3.3 (manual) On staging:
   - filter by an organisation, copy the link, and open it in a new tab;
   - check the form's hint;
   - if convenient, check a reminder to an allowlisted address for a marker without an organisation.

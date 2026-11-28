@@ -91,6 +91,8 @@ export default defineConfig({
         reminder: resolve(import.meta.dirname, "reminder.html"),
         // What the service draws the world images from (specs/map-export).
         world: resolve(import.meta.dirname, "world.html"),
+        // The map other websites frame (specs/map-embed).
+        embed: resolve(import.meta.dirname, "embed.html"),
       },
     },
   },

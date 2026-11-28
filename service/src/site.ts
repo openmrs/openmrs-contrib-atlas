@@ -66,9 +66,13 @@ const SAFE_NAME = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
 
 /**
  * The Content-Security-Policy for the map and reminder pages. Only the origins the site uses:
- * itself, OpenFreeMap, Nominatim, the environment's Keycloak and Google Analytics.
+ * itself, OpenFreeMap, Nominatim, the environment's Keycloak and Google Analytics. Only the Atlas
+ * may frame its pages, except the embed page, which any site may (specs/map-embed).
  */
-export function contentSecurityPolicy(keycloakIssuer?: string): string {
+export function contentSecurityPolicy(
+  keycloakIssuer?: string,
+  { framedBy = "'self'" }: { framedBy?: "'self'" | "*" } = {},
+): string {
   const keycloak = keycloakIssuer ? new URL(keycloakIssuer).origin : undefined;
   const analytics = "https://*.google-analytics.com https://*.googletagmanager.com";
   return [
@@ -86,7 +90,7 @@ export function contentSecurityPolicy(keycloakIssuer?: string): string {
       .join(" "),
     "worker-src 'self'",
     `frame-src ${keycloak ?? "'none'"}`,
-    "frame-ancestors 'self'",
+    `frame-ancestors ${framedBy}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -101,15 +105,17 @@ export const COMMON_HEADERS = {
 
 /**
  * The headers for the site's pages (the e2e tests run under these too). The world page, which
- * draws the world images, uses the map page's policy (specs/map-export).
+ * draws the world images, uses the map page's policy (specs/map-export). So does the embed page,
+ * which other sites may frame: it has no sign-in and no actions (specs/map-embed).
  */
-export function pageHeaders(
-  page: "index.html" | "reminder.html" | "world.html",
-  keycloakIssuer?: string,
-): Record<string, string> {
+export type SitePage = "index.html" | "reminder.html" | "world.html" | "embed.html";
+
+export function pageHeaders(page: SitePage, keycloakIssuer?: string): Record<string, string> {
   return {
     "Cache-Control": CACHE.page,
-    "Content-Security-Policy": contentSecurityPolicy(keycloakIssuer),
+    "Content-Security-Policy": contentSecurityPolicy(keycloakIssuer, {
+      framedBy: page === "embed.html" ? "*" : "'self'",
+    }),
     // Reminder links carry a token in the address: never send it anywhere (specs/reminder-emails).
     "Referrer-Policy": page === "reminder.html" ? "no-referrer" : "strict-origin-when-cross-origin",
   };
@@ -203,6 +209,7 @@ export function mountSite(app: Hono, config: SiteConfig): void {
     "index.html": pageHeaders("index.html", config.keycloakIssuer),
     "reminder.html": pageHeaders("reminder.html", config.keycloakIssuer),
     "world.html": pageHeaders("world.html", config.keycloakIssuer),
+    "embed.html": pageHeaders("embed.html", config.keycloakIssuer),
   };
   app.get("*", async (c) => {
     let name: string;

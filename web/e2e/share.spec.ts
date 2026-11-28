@@ -35,7 +35,7 @@ test.describe("Share dialog", () => {
     });
     await page.goto(openKampala);
     await mapIdle(page);
-    await page.getByRole("button", { name: "Share" }).click();
+    await page.getByRole("button", { name: "Share", exact: true }).click();
     await expect(dialog(page)).toBeVisible();
     await expect(dialog(page).getByAltText("Kampala Rollout on the OpenMRS Atlas")).toBeVisible();
 
@@ -68,7 +68,7 @@ test.describe("Share dialog", () => {
     const requests = await stubCards(page);
     await page.goto(openKampala);
     await mapIdle(page);
-    await page.getByRole("button", { name: "Share" }).click();
+    await page.getByRole("button", { name: "Share", exact: true }).click();
     const download = page.waitForEvent("download");
     await dialog(page).getByRole("button", { name: "Download image" }).click();
     expect((await download).suggestedFilename()).toBe("kampala-rollout-openmrs-atlas.png");
@@ -79,7 +79,7 @@ test.describe("Share dialog", () => {
     await stubCards(page, 404);
     await page.goto(openKampala);
     await mapIdle(page);
-    await page.getByRole("button", { name: "Share" }).click();
+    await page.getByRole("button", { name: "Share", exact: true }).click();
     await expect(dialog(page).getByRole("img", { name: /on the OpenMRS Atlas$/ })).toHaveCount(0);
     await dialog(page).getByRole("button", { name: "Download image" }).click();
     await expect(dialog(page).getByRole("alert")).toHaveText(
@@ -91,7 +91,7 @@ test.describe("Share dialog", () => {
     await stubCards(page);
     await page.goto(openKampala);
     await mapIdle(page);
-    const share = page.getByRole("button", { name: "Share" });
+    const share = page.getByRole("button", { name: "Share", exact: true });
     await share.click();
     await expect(dialog(page)).toBeVisible();
     await page.keyboard.press("Escape");
@@ -129,7 +129,7 @@ test.describe("Share dialog on phones", () => {
     await stubCards(page);
     await page.goto(openKampala);
     await mapIdle(page);
-    await page.getByRole("button", { name: "Share" }).tap();
+    await page.getByRole("button", { name: "Share", exact: true }).tap();
     await expect(dialog(page)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       375,

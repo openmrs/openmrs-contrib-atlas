@@ -4,13 +4,14 @@ import { signIn, signInEnabled, signOut, type SignInOptions } from "./auth/sessi
 import { useSession } from "./auth/useSession.ts";
 import { DownloadPanel } from "./components/DownloadPanel.tsx";
 import { FilterPanel } from "./components/FilterPanel.tsx";
-import { DownloadIcon, FilterIcon, ListIcon, PersonIcon } from "./components/Icons.tsx";
+import { DownloadIcon, FilterIcon, ListIcon, PersonIcon, ShareIcon } from "./components/Icons.tsx";
 import { Legend } from "./components/Legend.tsx";
 import { MarkerActions } from "./components/MarkerActions.tsx";
 import { ClaimPanel } from "./components/ClaimPanel.tsx";
 import { MarkerDetails } from "./components/MarkerDetails.tsx";
 import { SearchBox } from "./components/SearchBox.tsx";
 import { ShareDialog } from "./components/ShareDialog.tsx";
+import { ShareViewDialog } from "./components/ShareViewDialog.tsx";
 import { SignInPanel } from "./components/SignInPanel.tsx";
 import { SiteList } from "./components/SiteList.tsx";
 import { StatsBar } from "./components/StatsBar.tsx";
@@ -73,6 +74,7 @@ export function App({ signInError }: { signInError?: string }) {
     [],
   );
   const [shareFor, setShareFor] = useState<{ id: string; source: ShareSource }>();
+  const [sharingView, setSharingView] = useState(false);
   // The marker opened from My markers or the list, which can go back there; and the entry to
   // return to.
   const [cameFrom, setCameFrom] = useState<{ panel: ListPanel; id: string }>();
@@ -155,6 +157,7 @@ export function App({ signInError }: { signInError?: string }) {
   const selected = allMarkers.find((m) => m.id === selectedId);
   const shareMarker = shareFor && allMarkers.find((m) => m.id === shareFor.id);
   const closeShare = useCallback(() => setShareFor(undefined), []);
+  const closeShareView = useCallback(() => setSharingView(false), []);
   const order = useMemo(
     () => ({
       types: snapshot?.types.map((t) => t.name) ?? [],
@@ -337,6 +340,17 @@ export function App({ signInError }: { signInError?: string }) {
           }}
         >
           <ListIcon />
+        </button>
+        <button
+          type="button"
+          className="secondary tool share-view-tool"
+          aria-label="Share this map"
+          title="Share this map"
+          aria-haspopup="dialog"
+          disabled={!snapshot || formOpen}
+          onClick={() => setSharingView(true)}
+        >
+          <ShareIcon />
         </button>
         <button
           type="button"
@@ -571,6 +585,14 @@ export function App({ signInError }: { signInError?: string }) {
             marker={shareMarker}
             source={shareFor.source}
             onClose={closeShare}
+          />
+        )}
+        {sharingView && (
+          <ShareViewDialog
+            view={view}
+            colourBy={colourBy}
+            filters={filters}
+            onClose={closeShareView}
           />
         )}
       </main>

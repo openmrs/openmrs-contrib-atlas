@@ -9,10 +9,12 @@ export type ShareMethod =
   | "whatsapp"
   | "native"
   | "badge_copy"
-  | "image_download";
+  | "image_download"
+  | "view_link"
+  | "embed_copy";
 
-/** Where the Share dialog was opened from. */
-export type ShareSource = "details" | "prompt" | "email";
+/** Where the Share dialog was opened from; "view" is the top bar's Share this view. */
+export type ShareSource = "details" | "prompt" | "email" | "view";
 
 export type BadgeTheme = "light" | "dark";
 export const BADGE_WIDTH = 200;
@@ -65,6 +67,30 @@ export function badgeSnippet(id: string, origin: string, theme: BadgeTheme): str
     `<a href="${attr(permalink(id, origin))}">` +
     `<img src="${attr(badgeUrl(origin, theme))}" alt="${BADGE_ALT}" width="${BADGE_WIDTH}" height="${BADGE_HEIGHT}">` +
     `</a>`
+  );
+}
+
+export const EMBED_TITLE = "OpenMRS Atlas map";
+export const EMBED_SIZE = { min: 200, max: 4000 };
+
+export interface EmbedSize {
+  /** A width in pixels, or "full" for the width of the page it's put in. */
+  width: number | "full";
+  height: number;
+}
+
+/** A size as typed, as a whole number of pixels within what the snippet allows. */
+export function clampSize(value: number): number {
+  if (!Number.isFinite(value)) return EMBED_SIZE.min;
+  return Math.min(EMBED_SIZE.max, Math.max(EMBED_SIZE.min, Math.round(value)));
+}
+
+/** The embed page's `<iframe>`, for any website (specs/map-embed, "Embed snippet"). */
+export function embedSnippet(src: string, size: EmbedSize): string {
+  const width = size.width === "full" ? "100%" : String(clampSize(size.width));
+  return (
+    `<iframe src="${attr(src)}" title="${EMBED_TITLE}" width="${width}" height="${clampSize(size.height)}"` +
+    ` style="border:0" loading="lazy" allowfullscreen></iframe>`
   );
 }
 

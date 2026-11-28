@@ -840,6 +840,41 @@ a.button {
   padding: 0;
   margin-bottom: 4px;
 }
+/* Share this map (specs/map-embed). */
+.share-view section + section {
+  margin-top: 16px;
+}
+.share-embed fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  border: 0;
+  margin: 8px 0;
+  padding: 0;
+}
+.share-embed legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+.share-embed label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.embed-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.embed-size input {
+  width: 6em;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font: inherit;
+}
 .badge-choice {
   flex: 1 1 0;
   min-width: 150px;
@@ -861,7 +896,8 @@ a.button {
   max-width: 100%;
   height: auto;
 }
-.share-badge textarea {
+.share-badge textarea,
+.share-embed textarea {
   display: block;
   width: 100%;
   box-sizing: border-box;
@@ -885,6 +921,16 @@ a.button {
   min-height: 1.4em;
   margin: 8px 0 0;
   color: var(--ink-quiet);
+}
+
+/*
+ * Share this map leaves the top bar on phones, where the search box needs the room: embedding is
+ * done from a computer, and a phone's browser shares the address itself (specs/map-embed).
+ */
+@media (max-width: 480px) {
+  .topbar .share-view-tool {
+    display: none;
+  }
 }
 
 /* Phones: panels become bottom sheets, stats shrink. */
