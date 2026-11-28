@@ -12,6 +12,7 @@ import {
   type MarkerResult,
 } from "../lib/api.ts";
 import { searchPlaces, type Place } from "../lib/places.ts";
+import { rememberPending, takePending } from "../auth/pending.ts";
 import { AccountPicker } from "./AccountPicker.tsx";
 import { SharingControls } from "./SharingControls.tsx";
 import { useEscape } from "./useEscape.ts";
@@ -203,6 +204,9 @@ export function MarkerForm({
   // Nothing can be changed while the form loads or saves.
   const locked = saving || previewing;
 
+  // Set when coming back from signing in to save (specs/user-sign-in).
+  const resumeSave = useRef(!markerId);
+
   const applyLoaded = useCallback(
     (loaded: Loaded) => {
       if ("error" in loaded) {
@@ -215,6 +219,8 @@ export function MarkerForm({
         setForm(draft?.version ? { ...loaded.form, version: draft.version } : loaded.form);
         setInitial(fresh);
         setValues(draft?.values ?? fresh);
+        // Back from signing in to save: finish the save once this draft is in the form.
+        if (draft && takePending("save", draftKey)) resumeSave.current = true;
       }
       setLoading(false);
     },
@@ -364,6 +370,14 @@ export function MarkerForm({
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    await submit();
+  }
+
+  /**
+   * Saves the form. A first save that needs a fresh sign-in goes straight to sign in and is
+   * finished on the way back; a resumed one asks instead (specs/user-sign-in).
+   */
+  async function submit(resumed = false) {
     setSaving(true);
     setErrors([]);
     setMessage(undefined);
@@ -388,7 +402,12 @@ export function MarkerForm({
         : await api<MarkerResult>("/markers", "POST", body);
       onSaved(result, markerId ?? result.id!);
     } catch (err) {
-      if (needsSignInAgain(err)) setFreshNeeded(true);
+      if (needsSignInAgain(err) && !resumed) {
+        rememberPending("save", draftKey, {});
+        signInAgain(true);
+        // Stay "Saving…" while the page goes to sign in.
+        return;
+      } else if (needsSignInAgain(err)) setFreshNeeded(true);
       else if (err instanceof ApiError && err.status === 401) setExpired(true);
       else if (err instanceof ApiError && err.status === 409) setConflict(true);
       else if (err instanceof ApiError) {
@@ -399,6 +418,14 @@ export function MarkerForm({
       setSaving(false);
     }
   }
+
+  // Resume a save once the restored form has rendered (an added marker has nothing to load).
+  useEffect(() => {
+    if (!resumeSave.current || (markerId && !form)) return;
+    resumeSave.current = false;
+    if (!markerId && !takePending("save", draftKey)) return;
+    void Promise.resolve().then(() => submit(true));
+  });
 
   function signInAgain(fresh = false) {
     saveDraft({ key: draftKey, values, version: form?.version });

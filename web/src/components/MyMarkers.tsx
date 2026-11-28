@@ -59,6 +59,9 @@ export function MyMarkers({
     entry?.scrollIntoView?.({ block: "nearest" });
   }, [focusId]);
   const [error, setError] = useState<string>();
+  // The offer being answered: its buttons wait, so a second tap can't answer it again
+  // (specs/marker-ownership, "Answering an offer shows progress").
+  const [answering, setAnswering] = useState<{ id: string; verb: "accept" | "decline" }>();
   const [reminders, setReminders] = useState(me.reminders !== false);
   const [savingReminders, setSavingReminders] = useState(false);
 
@@ -104,12 +107,16 @@ export function MyMarkers({
   const claims = me.claims ?? [];
 
   async function answer(id: string, verb: "accept" | "decline") {
+    if (answering) return;
+    setAnswering({ id, verb });
     setError(undefined);
     try {
       const result = await api<MarkerResult>(`${markerPath(id)}/transfer/${verb}`, "POST");
       if (verb === "accept") onResult(id, result);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "That didn't work. Please try again.");
+    } finally {
+      setAnswering(undefined);
     }
     onChanged();
   }
@@ -167,16 +174,22 @@ export function MyMarkers({
                   <button
                     type="button"
                     className="primary"
+                    disabled={answering?.id === offer.marker_id}
                     onClick={() => void answer(offer.marker_id, "accept")}
                   >
-                    Accept
+                    {answering?.id === offer.marker_id && answering.verb === "accept"
+                      ? "Accepting…"
+                      : "Accept"}
                   </button>
                   <button
                     type="button"
                     className="secondary"
+                    disabled={answering?.id === offer.marker_id}
                     onClick={() => void answer(offer.marker_id, "decline")}
                   >
-                    Decline
+                    {answering?.id === offer.marker_id && answering.verb === "decline"
+                      ? "Declining…"
+                      : "Decline"}
                   </button>
                 </div>
               </li>

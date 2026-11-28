@@ -213,6 +213,7 @@ test.describe("On a phone", () => {
 });
 
 // specs/user-sign-in, "Weighty actions need a recent sign-in".
+// specs/user-sign-in, "Weighty actions need a recent sign-in".
 test.describe("Reviewing a claim on a long sign-in", () => {
   test("Scenario: Admin reviews a claim", async ({ page }) => {
     await signedIn(page, "root");
@@ -232,13 +233,12 @@ test.describe("Reviewing a claim on a long sign-in", () => {
     await details(page).getByRole("button", { name: "Decline bjones's claim" }).click();
     await page.getByLabel("Reason (optional, sent to bjones)").fill("Ask your country lead");
     await page.getByRole("button", { name: "Decline claim" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "For your safety" })).toBeVisible();
-    await page.getByRole("button", { name: "Sign in again" }).click();
-    await expect(page.getByLabel("Reason (optional, sent to bjones)")).toHaveValue(
-      "Ask your country lead",
-    );
-    await page.getByRole("button", { name: "Decline claim" }).click();
+    // One press: straight to sign in, and the decline is made, with its reason, on the way back.
+    await expect
+      .poll(() => state.requests.filter((r) => r.path.endsWith("/claims/c1/decline")).length)
+      .toBe(1);
     await expect(details(page).getByRole("heading", { name: "A claim to review" })).toHaveCount(0);
+    await expect(page.getByRole("alert").filter({ hasText: "For your safety" })).toHaveCount(0);
     expect(state.requests.at(-1)).toEqual({
       method: "POST",
       path: `/markers/${ids.makerere}/claims/c1/decline`,

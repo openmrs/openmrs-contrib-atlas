@@ -38,8 +38,8 @@
 ## 5. Checks and staging
 
 - [x] 5.1 Run the format check, typecheck, lint, unit tests, the e2e suite and the build.
-- [ ] 5.2 Push to `main` and update `gode`.
-- [ ] 5.3 (manual) On staging, with `atlas-user` and `atlas-admin` on the email allowlist, offer a marker from one to the other, then accept. Offer it back, then decline. Check that the right person receives each email, that the links work, and that the postscript is there. Cancelling an offer sends nothing.
+- [x] 5.2 Push to `main` and update `gode`.
+- [x] 5.3 (manual) On staging, with `atlas-user` and `atlas-admin` on the email allowlist, offer a marker from one to the other, then accept. Offer it back, then decline. Check that the right person receives each email, that the links work, and that the postscript is there. Cancelling an offer sends nothing.
 
 ## Workflow follow-up
 

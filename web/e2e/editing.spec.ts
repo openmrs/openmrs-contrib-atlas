@@ -952,6 +952,25 @@ test.describe("My markers", () => {
       .toBe(`/markers/${ids.nairobi}/transfer/accept`);
   });
 
+  // specs/marker-ownership, "Answering an offer shows progress".
+  test("Scenario: Accepting", async ({ page }) => {
+    const state = await stubApi(page, { me: offerMe });
+    await signedIn(page, "asmith");
+    await page.goto("/?panel=mine");
+    const panel = page.getByRole("complementary", { name: "My markers" });
+    await expect(panel.getByRole("button", { name: "Accept" })).toBeEnabled();
+    const release = gate(state);
+    await panel.getByRole("button", { name: "Accept" }).click();
+    await expect(panel.getByRole("button", { name: "Accepting…" })).toBeDisabled();
+    await expect(panel.getByRole("button", { name: "Decline" })).toBeDisabled();
+    // A second tap on the busy button sends nothing.
+    await panel.getByRole("button", { name: "Accepting…" }).click({ force: true });
+    release();
+    await expect
+      .poll(() => state.requests.filter((r) => r.path.endsWith("/transfer/accept")).length)
+      .toBe(1);
+  });
+
   test("Scenario: Reminder setting", async ({ page }) => {
     const state = await stubApi(page, {
       me: { ...offerMe, email: "al@example.org", reminders: false },
@@ -1361,8 +1380,11 @@ test.describe("Staying signed in", () => {
     await page.getByRole("button", { name: "Sign in with OpenMRS ID" }).click();
     await expect(page.getByRole("button", { name: "jdoe" })).toBeVisible();
   };
+  /** How the last sign-in was asked for; null mid-navigation, so polls simply try again. */
   const lastSignIn = (page: Page) =>
-    page.evaluate(() => JSON.parse(localStorage.getItem("atlas.e2e.sign-in") ?? "null"));
+    page
+      .evaluate(() => JSON.parse(localStorage.getItem("atlas.e2e.sign-in") ?? "null"))
+      .catch(() => null);
 
   test("Scenario: New tab", async ({ page, context }) => {
     await stubApi(page);
@@ -1421,36 +1443,91 @@ test.describe("Staying signed in", () => {
 
   const signInAgain = { error: "Please sign in again to do this.", code: "sign-in-again" };
 
-  test("Scenario: Offering a transfer on a long sign-in", async ({ page }) => {
-    const state = await stubApi(page);
-    await signedIn(page);
-    await asJdoe(page);
-    let asked = false;
+  /** Answers the first offer with "sign in again", then lets the stub take over. */
+  async function refuseFirstOffer(page: Page, times = 1) {
+    let refused = 0;
     await page.route("**/api/markers/*/transfer", (route) => {
-      if (route.request().method() !== "POST" || asked) return route.fallback();
-      asked = true;
+      if (route.request().method() !== "POST" || refused >= times) return route.fallback();
+      refused++;
       return route.fulfill({
         status: 401,
         contentType: "application/json",
         body: JSON.stringify(signInAgain),
       });
     });
+  }
+
+  // specs/user-sign-in, "Weighty actions need a recent sign-in": one press, then the result.
+  test("Scenario: Offering a transfer on a long sign-in", async ({ page }) => {
+    const state = await stubApi(page);
+    await signedIn(page);
+    await asJdoe(page);
+    await refuseFirstOffer(page);
     await page.goto(openKampala);
     await page.getByRole("button", { name: "Edit" }).click();
     await page.getByLabel("New owner's OpenMRS ID").fill("asmith");
     await page.getByRole("button", { name: "Offer ownership" }).click();
-    await expect(page.getByRole("alert").filter({ hasText: "For your safety" })).toBeVisible();
+    // Straight to sign in, and back: no prompt to press first.
+    await expect.poll(() => lastSignIn(page)).toMatchObject({ fresh: true });
+    await expect(page).toHaveURL(/panel=edit/);
+    const waiting = page.getByText("Waiting for asmith to accept");
+    await expect(waiting).toBeInViewport();
+    await expect(page.getByRole("alert").filter({ hasText: "For your safety" })).toHaveCount(0);
     // Scenario: Sign-in again is not a lapsed session.
     await expect(page.getByRole("button", { name: "jdoe" })).toBeVisible();
     await expect(page.getByText("session has ended")).toHaveCount(0);
+    // The stub saw only the finished offer, once.
+    expect(state.requests.filter((r) => r.path.endsWith("/transfer"))).toEqual([
+      { method: "POST", path: `/markers/${ids.kampala}/transfer`, body: { username: "asmith" } },
+    ]);
+  });
 
-    await page.getByRole("button", { name: "Sign in again" }).click();
-    await expect(page).toHaveURL(/panel=edit/);
-    expect(await lastSignIn(page)).toMatchObject({ fresh: true });
-    await expect(page.getByLabel("New owner's OpenMRS ID")).toHaveValue("asmith");
+  test("Scenario: Asked again after signing in: the prompt, in view, and no second trip", async ({
+    page,
+  }) => {
+    await stubApi(page);
+    await signedIn(page);
+    await asJdoe(page);
+    await refuseFirstOffer(page, 2);
+    await page.goto(openKampala);
+    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByLabel("New owner's OpenMRS ID").fill("asmith");
     await page.getByRole("button", { name: "Offer ownership" }).click();
-    await expect(page.getByText("Waiting for asmith to accept")).toBeVisible();
-    expect(state.requests.filter((r) => r.path.endsWith("/transfer"))).toHaveLength(1);
+    await expect.poll(() => lastSignIn(page)).toMatchObject({ fresh: true });
+    const prompt = page.getByRole("alert").filter({ hasText: "For your safety" });
+    await expect(prompt).toBeVisible();
+    await expect(page.getByLabel("New owner's OpenMRS ID")).toHaveValue("asmith");
+    // Only one trip to sign in: a second would replace the page and clear this.
+    await page.evaluate(() => localStorage.setItem("atlas.e2e.marker", "still here"));
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => localStorage.getItem("atlas.e2e.marker"))).toBe("still here");
+    await expect(page.getByText("Waiting for asmith to accept")).toHaveCount(0);
+  });
+
+  test("Scenario: Back too late, or something changed: nothing is done by itself", async ({
+    page,
+  }) => {
+    const state = await stubApi(page);
+    await signedIn(page);
+    await asJdoe(page);
+    await refuseFirstOffer(page);
+    // On the way back, make the pending action 11 minutes old.
+    await page.addInitScript(() => {
+      const stored = sessionStorage.getItem("atlas.pending");
+      if (!stored) return;
+      const pending = JSON.parse(stored) as { at: number };
+      pending.at -= 11 * 60_000;
+      sessionStorage.setItem("atlas.pending", JSON.stringify(pending));
+    });
+    await page.goto(openKampala);
+    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByLabel("New owner's OpenMRS ID").fill("asmith");
+    await page.getByRole("button", { name: "Offer ownership" }).click();
+    await expect.poll(() => lastSignIn(page)).toMatchObject({ fresh: true });
+    await expect(page.getByLabel("New owner's OpenMRS ID")).toHaveValue("asmith");
+    await page.waitForTimeout(500);
+    expect(state.requests.filter((r) => r.path.endsWith("/transfer"))).toEqual([]);
+    await expect(page.getByText("Waiting for asmith to accept")).toHaveCount(0);
   });
 
   test("Scenario: Admin edits someone else's marker", async ({ page }) => {
@@ -1467,15 +1544,11 @@ test.describe("Staying signed in", () => {
     const save = page.getByRole("button", { name: "Save" });
     await save.scrollIntoViewIfNeeded();
     await save.click();
-    // In view however far down the form is, like "Discard your changes?".
-    const prompt = page.getByRole("alert").filter({ hasText: "For your safety" });
-    await expect(prompt).toBeInViewport({ ratio: 1 });
-    await expect(prompt.getByRole("button", { name: "Sign in again" })).toBeFocused();
-    await expect(save).toBeInViewport();
-    await expect(page.getByRole("button", { name: "root" })).toBeVisible();
-    await page.getByRole("button", { name: "Sign in again" }).click();
-    await expect(page).toHaveURL(/panel=edit/);
-    expect(await lastSignIn(page)).toMatchObject({ fresh: true });
-    await expect(page.getByLabel("Notes")).toHaveValue("Checked by an admin");
+    await expect.poll(() => lastSignIn(page)).toMatchObject({ fresh: true });
+    // Saved by itself after signing in: two PATCHes, the second with the same changes.
+    await expect.poll(() => state.requests.filter((r) => r.method === "PATCH").length).toBe(2);
+    const patches = state.requests.filter((r) => r.method === "PATCH");
+    expect(patches[1]?.body).toMatchObject({ fields: { notes: "Checked by an admin" } });
+    await expect(page.getByRole("alert").filter({ hasText: "For your safety" })).toHaveCount(0);
   });
 });

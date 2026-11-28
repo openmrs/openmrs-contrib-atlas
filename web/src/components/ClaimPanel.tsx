@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { track } from "../lib/analytics.ts";
+import { rememberPending, takePending } from "../auth/pending.ts";
 import {
   ApiError,
   approveClaim,
@@ -252,7 +253,16 @@ function ClaimReview({
     if (declining) reasonField.current?.focus();
   }, [declining]);
 
-  async function run(id: string, action: () => Promise<void>) {
+  /**
+   * Answers one claim. A first answer that needs a fresh sign-in goes straight to sign in and is
+   * finished on the way back; a resumed one asks instead (specs/user-sign-in).
+   */
+  async function run(
+    id: string,
+    action: () => Promise<void>,
+    pending: { kind: "approve-claim" | "decline-claim"; reason: string },
+    resumed = false,
+  ) {
     setBusy(id);
     setError(undefined);
     setFreshNeeded(false);
@@ -261,7 +271,13 @@ function ClaimReview({
       setDeclining(undefined);
       setReason("");
       onChanged();
+      if (resumed) area.current?.scrollIntoView({ block: "center" });
     } catch (err) {
+      if (needsSignInAgain(err) && onSignInAgain && !resumed) {
+        rememberPending(pending.kind, markerId, { claimId: id, reason: pending.reason });
+        signInAgain();
+        return;
+      }
       if (needsSignInAgain(err) && onSignInAgain) setFreshNeeded(true);
       else setError(failed(err));
     } finally {
@@ -269,14 +285,39 @@ function ClaimReview({
     }
   }
 
-  const approve = (id: string) => run(id, async () => onApproved(await approveClaim(markerId, id)));
-  const decline = (id: string) =>
-    run(id, async () => {
-      await declineClaim(markerId, id, reason.trim());
+  const approve = (id: string, resumed = false) =>
+    run(
+      id,
+      async () => onApproved(await approveClaim(markerId, id)),
+      { kind: "approve-claim", reason: "" },
+      resumed,
+    );
+  const decline = (id: string, why = reason, resumed = false) =>
+    run(
+      id,
+      async () => {
+        await declineClaim(markerId, id, why.trim());
+      },
+      { kind: "decline-claim", reason: why },
+      resumed,
+    );
+
+  // Back from signing in: finish the answer that was pressed, once.
+  const area = useRef<HTMLElement>(null);
+  useEffect(() => {
+    type Answer = { claimId: string; reason: string };
+    const approving = takePending<Answer>("approve-claim", markerId);
+    const declined = takePending<Answer>("decline-claim", markerId);
+    void Promise.resolve().then(() => {
+      if (approving?.claimId) void approve(approving.claimId, true);
+      else if (declined?.claimId) void decline(declined.claimId, declined.reason ?? "", true);
     });
+    // Once, when the review appears after signing in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
-    <section className="claim claim-review" aria-labelledby="claim-review-heading">
+    <section ref={area} className="claim claim-review" aria-labelledby="claim-review-heading">
       <h3 id="claim-review-heading">
         {review.length === 1 ? "A claim to review" : `${review.length} claims to review`}
       </h3>

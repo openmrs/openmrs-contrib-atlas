@@ -205,3 +205,46 @@ describe("Back to My markers", () => {
     expect(screen.queryByRole("button", { name: "Back to My markers" })).toBeNull();
   });
 });
+
+// specs/marker-ownership, "Answering an offer shows progress".
+describe("My markers: answering an offer", () => {
+  const withOffer: Me = {
+    username: "asmith",
+    admin: false,
+    markers: [],
+    offers: [{ marker_id: "m1", name: "Kampala Clinic", from: "jdoe", expires_at: "2026-12-28" }],
+  };
+  const show = () =>
+    render(
+      <MyMarkers
+        me={withOffer}
+        onOpen={() => {}}
+        onResult={() => {}}
+        onChanged={() => {}}
+        onAdd={() => {}}
+        onSignOut={() => {}}
+        onClose={() => {}}
+      />,
+    );
+
+  for (const [verb, label, busy] of [
+    ["accept", "Accept", "Accepting…"],
+    ["decline", "Decline", "Declining…"],
+  ] as const) {
+    it(`Scenario: ${verb === "accept" ? "Accepting" : "Declining"}: both buttons wait, and a second tap sends nothing`, async () => {
+      let answer!: (value: unknown) => void;
+      api.mockReturnValue(new Promise((done) => (answer = done)));
+      show();
+      await userEvent.click(screen.getByRole("button", { name: label }));
+      const pressed = screen.getByRole("button", { name: busy });
+      expect(pressed.hasAttribute("disabled")).toBe(true);
+      const other = screen.getByRole("button", { name: verb === "accept" ? "Decline" : "Accept" });
+      expect(other.hasAttribute("disabled")).toBe(true);
+      await userEvent.click(pressed);
+      expect(api).toHaveBeenCalledTimes(1);
+      expect(api).toHaveBeenCalledWith(`/markers/m1/transfer/${verb}`, "POST");
+      answer({});
+      expect(await screen.findByRole("button", { name: label })).toBeTruthy();
+    });
+  }
+});

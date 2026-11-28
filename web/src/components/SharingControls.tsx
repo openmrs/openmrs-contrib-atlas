@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { rememberPending, takePending } from "../auth/pending.ts";
 import { ApiError, api, markerPath, needsSignInAgain, type MarkerResult } from "../lib/api.ts";
 import { AccountPicker } from "./AccountPicker.tsx";
 
@@ -49,10 +50,15 @@ export function SharingControls({
   // The editor change in flight, shown in the list before the service answers.
   const [pending, setPending] = useState<{ kind: "add" | "remove"; name: string }>();
 
+  /**
+   * Runs one change. When it needs a fresh sign-in, a first attempt goes straight to sign in and
+   * is finished on the way back; a resumed one asks instead, so nobody goes round in a loop
+   * (specs/user-sign-in, "Weighty actions need a recent sign-in").
+   */
   async function run(
     where: "editors" | "transfer",
     task: () => Promise<void>,
-    onFailure?: () => void,
+    options: { onFailure?: () => void; resume?: () => void; resumed?: boolean } = {},
   ) {
     setBusy(true);
     setError(undefined);
@@ -60,8 +66,14 @@ export function SharingControls({
     try {
       await task();
     } catch (err) {
-      onFailure?.();
+      options.onFailure?.();
       if (needsSignInAgain(err)) {
+        if (!options.resumed && options.resume) {
+          options.resume();
+          onSignInAgain();
+          // Leave the button busy while the page goes to sign in.
+          return;
+        }
         setFreshNeeded(where);
         return;
       }
@@ -78,8 +90,7 @@ export function SharingControls({
     }
   }
 
-  const addEditor = () => {
-    const typed = editor;
+  const addEditor = (typed = editor, resumed = false) => {
     // Shown the way the service stores it.
     const name = typed.trim().toLowerCase();
     setPending({ kind: "add", name });
@@ -93,21 +104,32 @@ export function SharingControls({
         onEditors(result.editors ?? editors);
         onResult(result);
       },
-      // Back in the box, to correct.
-      () => setEditor(typed),
+      {
+        // Back in the box, to correct.
+        onFailure: () => setEditor(typed),
+        resume: () => rememberPending("editors", markerId, { op: "add", name: typed }),
+        resumed,
+      },
     );
   };
 
-  const removeEditor = (name: string) => {
+  const removeEditor = (name: string, resumed = false) => {
     setPending({ kind: "remove", name });
-    return run("editors", async () => {
-      const result = await api<MarkerResult>(
-        `${markerPath(markerId)}/editors/${encodeURIComponent(name)}`,
-        "DELETE",
-      );
-      onEditors(result.editors ?? editors);
-      onResult(result);
-    });
+    return run(
+      "editors",
+      async () => {
+        const result = await api<MarkerResult>(
+          `${markerPath(markerId)}/editors/${encodeURIComponent(name)}`,
+          "DELETE",
+        );
+        onEditors(result.editors ?? editors);
+        onResult(result);
+      },
+      {
+        resume: () => rememberPending("editors", markerId, { op: "remove", name }),
+        resumed,
+      },
+    );
   };
 
   const errorFor = (where: "editors" | "transfer") =>
@@ -132,22 +154,62 @@ export function SharingControls({
   const adding = pending?.kind === "add" && !editors.includes(pending.name) ? pending.name : "";
   const shown = editors.filter((name) => !(pending?.kind === "remove" && pending.name === name));
 
-  const offer = () =>
-    run("transfer", async () => {
-      const result = await api<MarkerResult>(`${markerPath(markerId)}/transfer`, "POST", {
-        username: recipient,
-      });
-      onOffer(result.offer_to);
-      onResult(result);
-      setRecipient("");
-    });
+  const offer = (to = recipient, resumed = false) =>
+    run(
+      "transfer",
+      async () => {
+        const result = await api<MarkerResult>(`${markerPath(markerId)}/transfer`, "POST", {
+          username: to,
+        });
+        onOffer(result.offer_to);
+        onResult(result);
+        setRecipient("");
+      },
+      {
+        resume: () => {
+          keepRecipient(to);
+          rememberPending("offer", markerId, { to });
+        },
+        resumed,
+      },
+    );
 
-  const signInAgain = () => {
+  // Back from signing in: finish what was pressed, once, and show its result.
+  const resumedOffer = useRef(false);
+  const waiting = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const pendingOffer = takePending<{ to: string }>("offer", markerId);
+    const pendingEditor = takePending<{ op: "add" | "remove"; name: string }>("editors", markerId);
+    // After this render, not during it.
+    void Promise.resolve().then(() => {
+      if (pendingOffer?.to) {
+        resumedOffer.current = true;
+        void offer(pendingOffer.to, true);
+      }
+      if (pendingEditor?.op === "add") void addEditor(pendingEditor.name, true);
+      else if (pendingEditor?.op === "remove") void removeEditor(pendingEditor.name, true);
+    });
+    // Once, when the controls appear after signing in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!resumedOffer.current || !offerTo) return;
+    resumedOffer.current = false;
+    waiting.current?.scrollIntoView({ block: "center" });
+    waiting.current?.focus();
+  }, [offerTo]);
+
+  function keepRecipient(to: string) {
     try {
-      sessionStorage.setItem(TRANSFER_DRAFT, JSON.stringify({ markerId, to: recipient }));
+      sessionStorage.setItem(TRANSFER_DRAFT, JSON.stringify({ markerId, to }));
     } catch {
       // Without storage the ID is typed again.
     }
+  }
+
+  // The prompt's button, for when finishing by itself wasn't possible.
+  const signInAgain = () => {
+    keepRecipient(recipient);
     onSignInAgain();
   };
 
@@ -211,7 +273,7 @@ export function SharingControls({
           <h3>Transfer ownership</h3>
           {offerTo ? (
             <>
-              <p>
+              <p ref={waiting} tabIndex={-1}>
                 {/* The service emails them (specs/marker-ownership, "Transfer emails"). */}
                 Waiting for {offerTo} to accept. We've emailed them, and they'll also find the offer
                 in My markers.
@@ -247,7 +309,7 @@ export function SharingControls({
                 disabled={busy || !recipient.trim()}
                 onClick={() => void offer()}
               >
-                Offer ownership
+                {busy ? "Offering…" : "Offer ownership"}
               </button>
             </>
           )}
