@@ -444,6 +444,31 @@ test.describe("Edit a marker", () => {
     await expect(page.getByLabel("Notes")).toHaveValue("");
   });
 
+  // specs/marker-editing, "Organisation is encouraged".
+  test("Scenario: Organisation follows the name, with a hint, and stays optional", async ({
+    page,
+  }) => {
+    const state = await stubApi(page);
+    await signedIn(page);
+    await page.goto(openKampala);
+    await page.getByRole("button", { name: "Edit" }).click();
+    const organisation = page.getByRole("textbox", { name: "Organisation" });
+    await expect(organisation).toHaveAccessibleDescription(
+      "Lets your organisation filter the Atlas to its sites, and share or embed that map.",
+    );
+    // Right after the name.
+    const order = await page
+      .getByRole("complementary", { name: "Edit marker" })
+      .getByRole("textbox")
+      .evaluateAll((boxes) => boxes.map((b) => b.closest("label")?.firstChild?.textContent));
+    expect(order.indexOf("Organisation")).toBe(order.indexOf("Name") + 1);
+    await organisation.fill("");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect
+      .poll(() => state.requests.find((r) => r.method === "PATCH")?.body)
+      .toMatchObject({ fields: { organisation: "" } });
+  });
+
   test("Scenario: Session expires while editing", async ({ page }) => {
     const state = await stubApi(page);
     state.nextPatch = { status: 401, body: { error: "Please sign in." } };

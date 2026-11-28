@@ -169,6 +169,9 @@ export function renderReminder(input: ReminderEmailInput) {
     : `Is ${first} still current on the OpenMRS Atlas?`;
   const greeting = `Hello ${input.name || input.username},`;
   const why = `You're receiving this because your OpenMRS ID (${input.username}) is listed as an owner or editor of ${many ? "these entries" : "this entry"} on the OpenMRS Atlas, and ${many ? "they haven't" : "it hasn't"} been confirmed for a while.`;
+  // specs/reminder-emails, "Reminders suggest a missing organisation".
+  const noOrganisation =
+    "No organisation yet: adding one lets your organisation filter the Atlas to its sites.";
   const fade =
     'Entries fade on the map until someone confirms them, so a quick confirmation keeps your site visible to the community. "Still current" works without signing in, once, for 30 days.';
 
@@ -182,6 +185,7 @@ export function renderReminder(input: ReminderEmailInput) {
       confirmed: `Last confirmed ${monthYear(due.confirmedAt)}`,
       confirm: input.confirmLink(due),
       markerUrl,
+      noOrganisation: !m.organisation?.trim(),
     };
   });
 
@@ -194,6 +198,7 @@ export function renderReminder(input: ReminderEmailInput) {
       e.name,
       ...(e.details ? [e.details] : []),
       e.confirmed,
+      ...(e.noOrganisation ? [noOrganisation] : []),
       `  Still current: ${e.confirm}`,
       `  Update details: ${e.markerUrl}`,
       `  This site has closed: ${e.markerUrl}`,
@@ -221,6 +226,7 @@ export function renderReminder(input: ReminderEmailInput) {
         `<p><strong>${escapeHtml(e.name)}</strong><br>` +
         (e.details ? `${escapeHtml(e.details)}<br>` : "") +
         `${escapeHtml(e.confirmed)}<br>` +
+        (e.noOrganisation ? `${escapeHtml(noOrganisation)}<br>` : "") +
         `${a(e.confirm, "Still current")} · ${a(e.markerUrl, "Update details")} · ${a(e.markerUrl, "This site has closed")}</p>`,
     ),
     p(escapeHtml(fade)),

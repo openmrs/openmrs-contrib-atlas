@@ -97,6 +97,51 @@ describe("Other values (specs/map-view)", () => {
         .map((c) => c.closest("label")!.textContent),
     ).toEqual(["Bahmni", "Other", "Unknown"]);
   });
+
+  // specs/map-view, "Filter by organisation".
+  it("offers each organisation once, in its usual spelling, and ticks a link's other spelling", async () => {
+    const onChange = vi.fn();
+    const markers = [
+      { ...ampath, id: "p1", organisation: "Partners In Health" },
+      { ...ampath, id: "p2", organisation: "Partners In Health" },
+      { ...ampath, id: "p3", organisation: "partners  in health " },
+      { ...ampath, id: "p4", organisation: "Partners In Health Lesotho" },
+      { ...ampath, id: "p5", organisation: undefined },
+    ];
+    render(
+      <FilterPanel
+        markers={markers}
+        order={{ types: [], distributions: [], versions: [] }}
+        lists={listsOf(snapshot)}
+        filters={{ ...NO_FILTERS, organisations: ["partners in health"] }}
+        onChange={onChange}
+        onClose={() => {}}
+      />,
+    );
+    const group = screen.getByRole("group", { name: "Organisation" });
+    const boxes = within(group).getAllByRole("checkbox") as HTMLInputElement[];
+    expect(boxes.map((c) => c.closest("label")!.textContent)).toEqual([
+      "Partners In Health",
+      "Partners In Health Lesotho",
+    ]);
+    expect(boxes.map((c) => c.checked)).toEqual([true, false]);
+    await userEvent.click(boxes[0]!);
+    expect(onChange).toHaveBeenLastCalledWith({ ...NO_FILTERS, organisations: [] });
+  });
+
+  it("has no Organisation group when no marker gives one", () => {
+    render(
+      <FilterPanel
+        markers={[{ ...ampath, organisation: undefined }]}
+        order={{ types: [], distributions: [], versions: [] }}
+        lists={listsOf(snapshot)}
+        filters={NO_FILTERS}
+        onChange={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.queryByRole("group", { name: "Organisation" })).toBeNull();
+  });
 });
 
 describe("Legend", () => {

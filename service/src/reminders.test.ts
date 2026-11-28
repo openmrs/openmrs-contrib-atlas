@@ -385,6 +385,38 @@ describe("Reminder content", () => {
     expect(email.html).not.toContain("<img");
   });
 
+  // specs/reminder-emails, "Reminders suggest a missing organisation".
+  it("suggests an organisation only for markers without one", () => {
+    const [withOrg, without] = [
+      {
+        ...due[0]!,
+        marker: { ...due[0]!.marker, name: "Has Org", organisation: "Partners In Health" },
+      },
+      {
+        ...due[0]!,
+        marker: { ...due[0]!.marker, id: "x2", name: "No Org", organisation: undefined },
+      },
+    ];
+    const email = renderReminder({
+      username: "jdoe",
+      name: "Jane Doe",
+      markers: [withOrg!, without!],
+      siteUrl: SITE,
+      confirmLink: () => `${SITE}/reminder#confirm-token`,
+      unsubscribeLink: `${SITE}/reminder#unsub-token`,
+    });
+    const line =
+      "No organisation yet: adding one lets your organisation filter the Atlas to its sites.";
+    for (const body of [email.text, email.html]) {
+      expect(body.split(line)).toHaveLength(2);
+      // Under the marker without one, before its links.
+      const noOrgAt = body.indexOf("No Org");
+      expect(body.indexOf(line)).toBeGreaterThan(noOrgAt);
+      expect(body.indexOf(line)).toBeLessThan(body.indexOf("Still current", noOrgAt));
+      expect(body.indexOf(line)).toBeGreaterThan(body.indexOf("Has Org"));
+    }
+  });
+
   it("Scenario: Avoiding links in email", () => {
     const email = renderReminder({
       username: "jdoe",

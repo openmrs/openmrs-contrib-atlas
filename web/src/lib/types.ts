@@ -12,6 +12,8 @@ export interface Filters {
   versions: string[];
   /** ISO 3166-1 alpha-2 codes. */
   countries: string[];
+  /** Organisations as shown; matched ignoring case and extra spaces (organisationKey). */
+  organisations: string[];
   /** Only markers confirmed within this many years. */
   confirmedWithinYears?: number;
   /** Closed sites are shown unless this is set. */
@@ -23,6 +25,7 @@ export const NO_FILTERS: Filters = {
   distributions: [],
   versions: [],
   countries: [],
+  organisations: [],
 };
 
 export interface MapView {

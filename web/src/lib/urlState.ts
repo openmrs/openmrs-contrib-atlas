@@ -6,7 +6,7 @@ import { NO_FILTERS, type ColourBy, type Filters, type MapView } from "./types.t
  *   marker=<id>           selected marker (also the Atlas 2.0 link form)
  *   map=<zoom>/<lat>/<lng>
  *   colour=distribution|version   (type is the default and is omitted)
- *   type=, dist=, version=, country=   repeated once per selected value
+ *   type=, dist=, version=, country=, org=   repeated once per selected value
  *   confirmed=<years>
  *   closed=hide
  *   panel=list            the list of markers in view, open to anyone
@@ -64,6 +64,7 @@ export function parseUrlState(search: string): UrlState {
     distributions: params.getAll("dist"),
     versions: params.getAll("version"),
     countries: params.getAll("country"),
+    organisations: params.getAll("org"),
   };
   const years = Number(params.get("confirmed"));
   if (params.has("confirmed") && years > 0) state.filters.confirmedWithinYears = years;
@@ -86,6 +87,7 @@ export function formatUrlState(state: UrlState): string {
   filters.distributions.forEach((v) => params.append("dist", v));
   filters.versions.forEach((v) => params.append("version", v));
   filters.countries.forEach((v) => params.append("country", v));
+  filters.organisations.forEach((v) => params.append("org", v));
   if (filters.confirmedWithinYears !== undefined) {
     params.set("confirmed", String(filters.confirmedWithinYears));
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { colourOf, legendEntries, palette } from "./colours.ts";
 import { countryName } from "./countries.ts";
-import { applyFilters, hasFilters } from "./filters.ts";
+import { applyFilters, hasFilters, organisationKey } from "./filters.ts";
 import { listsOf } from "./groups.ts";
 import { MIN_OPACITY, opacityFor } from "./freshness.ts";
 import { linkify } from "./linkify.ts";
@@ -45,6 +45,44 @@ describe("opacityFor (Gradual fading by freshness)", () => {
     const { confirmed_at, ...rest } = monthsAgo(8);
     expect(opacityFor({ ...rest, updated_at: confirmed_at }, now)).toBe(1);
     expect(opacityFor(rest, now)).toBe(MIN_OPACITY);
+  });
+});
+
+// specs/map-view, "Filter by organisation".
+describe("organisation filter", () => {
+  const at = (id: string, organisation?: string) =>
+    ({ id, name: id, organisation, status: "active" }) as unknown as PublicMarker;
+  const pool = [
+    at("a", "Partners In Health"),
+    at("b", "partners  in health "),
+    at("c", "Partners In Health Lesotho"),
+    at("d"),
+    at("e", "Trigonal Technology"),
+  ];
+  const ids = (organisations: string[]) =>
+    applyFilters(pool, { ...NO_FILTERS, organisations }, now, lists).map((m) => m.id);
+
+  it("ignores case and extra spaces, but not different names", () => {
+    expect(ids(["Partners In Health"])).toEqual(["a", "b"]);
+    expect(ids(["partners in health"])).toEqual(["a", "b"]);
+    expect(ids(["Partners In Health Lesotho"])).toEqual(["c"]);
+    expect(organisationKey("  Partners   In Health ")).toBe("partners in health");
+  });
+
+  it("leaves out markers with no organisation, and matches all when off", () => {
+    expect(ids(["Trigonal Technology", "Partners In Health"])).toEqual(["a", "b", "e"]);
+    expect(ids([])).toEqual(["a", "b", "c", "d", "e"]);
+    expect(hasFilters({ ...NO_FILTERS, organisations: ["x"] })).toBe(true);
+  });
+
+  it("keeps the choice in the URL, and reads any spelling of it", () => {
+    const query = formatUrlState({
+      colourBy: "type",
+      filters: { ...NO_FILTERS, organisations: ["Partners In Health"] },
+    });
+    expect(query).toBe("?org=Partners+In+Health");
+    const read = parseUrlState("?org=partners%20in%20health").filters.organisations;
+    expect(applyFilters(pool, { ...NO_FILTERS, organisations: read }, now, lists).length).toBe(2);
   });
 });
 
@@ -269,6 +307,7 @@ describe("URL state (Shareable URLs)", () => {
         distributions: ["Platform 1.x + Legacy UI"],
         versions: ["1.10"],
         countries: ["KE"],
+        organisations: ["Partners In Health"],
         confirmedWithinYears: 2,
       },
     };

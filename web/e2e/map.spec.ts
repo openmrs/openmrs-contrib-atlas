@@ -304,14 +304,37 @@ test.describe("Filters", () => {
     await mapIdle(page);
     await page.getByRole("button", { name: "Filters" }).click();
     const panel = page.getByRole("complementary", { name: "Filters" });
-    await panel.getByRole("checkbox", { name: "Clinical" }).check();
+    await panel.getByRole("checkbox", { name: "Clinical", exact: true }).check();
     await expect(stat(page, "implementations")).toHaveText("3");
     await expect(stat(page, "sites")).toHaveText("54");
-    await panel.getByRole("checkbox", { name: "Uganda" }).check();
+    await panel.getByRole("checkbox", { name: "Uganda", exact: true }).check();
     await expect(stat(page, "implementations")).toHaveText("2");
     await expect(page.getByRole("region", { name: "Legend" }).getByRole("listitem")).toHaveText([
       "Clinical",
     ]);
+  });
+
+  // specs/map-view, "Filter by organisation".
+  test("Scenario: Filter by organisation", async ({ page }) => {
+    await page.goto("/");
+    await mapIdle(page);
+    await page.getByRole("button", { name: "Filters" }).click();
+    const panel = page.getByRole("complementary", { name: "Filters" });
+    const orgs = panel.getByRole("group", { name: "Organisation" });
+    await expect(orgs.getByRole("checkbox")).toHaveCount(3);
+    await orgs.getByRole("checkbox", { name: "Partners In Health", exact: true }).check();
+    await expect(stat(page, "implementations")).toHaveText("1");
+    await expect(page).toHaveURL(/org=Partners\+In\+Health/);
+    // A copied link keeps the choice, in any spelling.
+    await page.goto("/?org=partners%20in%20health");
+    await mapIdle(page);
+    await expect(stat(page, "implementations")).toHaveText("1");
+    await page.getByRole("button", { name: /^Filters/ }).click();
+    await expect(
+      page
+        .getByRole("complementary", { name: "Filters" })
+        .getByRole("checkbox", { name: "Partners In Health", exact: true }),
+    ).toBeChecked();
   });
 });
 
@@ -338,7 +361,7 @@ test.describe("Shareable URLs", () => {
     await mapIdle(page);
     await page.getByRole("button", { name: "Filters" }).click();
     const panel = page.getByRole("complementary", { name: "Filters" });
-    await panel.getByRole("checkbox", { name: "Research" }).check();
+    await panel.getByRole("checkbox", { name: "Research", exact: true }).check();
     await panel.getByRole("checkbox", { name: "Kenya", exact: true }).check();
     await page
       .getByRole("region", { name: "Legend" })

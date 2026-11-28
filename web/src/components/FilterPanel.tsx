@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { countryName } from "../lib/countries.ts";
-import { hasFilters } from "../lib/filters.ts";
+import { hasFilters, organisationKey } from "../lib/filters.ts";
 import { distributionGroup, OTHER, versionGroup, type Lists } from "../lib/groups.ts";
 import { NO_FILTERS, UNKNOWN, type Filters, type PublicMarker } from "../lib/types.ts";
 import { useEscape } from "./useEscape.ts";
@@ -20,6 +20,25 @@ type ListKey = "types" | "distributions" | "versions" | "countries";
 
 function present(markers: PublicMarker[], pick: (m: PublicMarker) => string | undefined) {
   return new Set(markers.map((m) => pick(m) ?? UNKNOWN));
+}
+
+/**
+ * One option per organisation, ignoring case and extra spaces, shown in the spelling most markers
+ * use (ties go to the alphabetically first), sorted (specs/map-view, "Filter by organisation").
+ */
+export function organisationOptions(markers: PublicMarker[]): string[] {
+  const spellings = new Map<string, Map<string, number>>();
+  for (const m of markers) {
+    const name = m.organisation?.trim().replace(/\s+/g, " ");
+    if (!name) continue;
+    const key = organisationKey(name);
+    const counts = spellings.get(key) ?? new Map<string, number>();
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+    spellings.set(key, counts);
+  }
+  return [...spellings.values()]
+    .map((counts) => [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]![0])
+    .sort((a, b) => a.localeCompare(b));
 }
 
 function ordered(values: Set<string>, order: string[]): string[] {
@@ -50,8 +69,19 @@ export function FilterPanel({ markers, order, lists, filters, onChange, onClose 
         [...order.versions, OTHER],
       ),
       countries,
+      organisations: organisationOptions(markers),
     };
   }, [markers, order, lists]);
+
+  // A link may carry another spelling of an organisation, so these compare by key.
+  const chosenOrganisation = (value: string) =>
+    filters.organisations.some((v) => organisationKey(v) === organisationKey(value));
+  function toggleOrganisation(value: string, on: boolean) {
+    const others = filters.organisations.filter(
+      (v) => organisationKey(v) !== organisationKey(value),
+    );
+    onChange({ ...filters, organisations: on ? [...others, value] : others });
+  }
 
   function toggle(key: ListKey, value: string, on: boolean) {
     const current = filters[key];
@@ -117,6 +147,21 @@ export function FilterPanel({ markers, order, lists, filters, onChange, onClose 
       {group("distributions", "Distribution")}
       {group("versions", "OpenMRS version")}
       {group("countries", "Country", countryName)}
+      {options.organisations.length > 0 && (
+        <fieldset>
+          <legend>Organisation</legend>
+          {options.organisations.map((value) => (
+            <label key={value}>
+              <input
+                type="checkbox"
+                checked={chosenOrganisation(value)}
+                onChange={(e) => toggleOrganisation(value, e.target.checked)}
+              />
+              {value}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <button
         type="button"
         className="secondary"

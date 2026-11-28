@@ -41,7 +41,7 @@ test.describe("List of markers in view", () => {
     await page.getByRole("button", { name: "Filters" }).click();
     await page
       .getByRole("complementary", { name: "Filters" })
-      .getByRole("checkbox", { name: "Research" })
+      .getByRole("checkbox", { name: "Research", exact: true })
       .check();
     await page.getByRole("button", { name: "List", exact: true }).click();
     await expect(heading(page)).toHaveText("2 implementations in view");

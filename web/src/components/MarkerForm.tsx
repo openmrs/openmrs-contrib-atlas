@@ -436,9 +436,10 @@ export function MarkerForm({
 
   function textField(
     field: string,
-    options: { required?: boolean; type?: string; inRequiredGroup?: boolean } = {},
+    options: { required?: boolean; type?: string; inRequiredGroup?: boolean; hint?: string } = {},
   ) {
     const fieldErrors = errorFor(field);
+    const hintId = `hint-${field}`;
     return (
       <label>
         {LABELS[field]}
@@ -448,8 +449,14 @@ export function MarkerForm({
           value={values[field]}
           required={options.required}
           aria-invalid={fieldErrors.length > 0}
+          aria-describedby={options.hint ? hintId : undefined}
           onChange={(e) => set(field, e.target.value)}
         />
+        {options.hint && (
+          <span id={hintId} className="hint">
+            {options.hint}
+          </span>
+        )}
         {fieldErrors.map((reason) => (
           <span key={reason} className="error">
             {reason}
@@ -648,6 +655,10 @@ export function MarkerForm({
           <form onSubmit={(e) => void save(e)} noValidate={false} aria-busy={locked}>
             <fieldset className="form-body" disabled={locked}>
               {textField("name", { required: true })}
+              {/* Next to the name, to be filled in (specs/marker-editing, "Organisation is encouraged"). */}
+              {textField("organisation", {
+                hint: "Lets your organisation filter the Atlas to its sites, and share or embed that map.",
+              })}
 
               <fieldset>
                 <legend>Location (required)</legend>
@@ -705,7 +716,6 @@ export function MarkerForm({
                 snapshot.types.map((t) => t.name),
                 { required: true },
               )}
-              {textField("organisation")}
               {choiceField(
                 "distribution",
                 snapshot.distributions.map((d) => d.name),
