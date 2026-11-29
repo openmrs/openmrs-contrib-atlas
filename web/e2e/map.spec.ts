@@ -418,6 +418,21 @@ test.describe("Works on phones", () => {
   });
 });
 
+// specs/map-view, "Close stays in reach".
+test("Scenario: Close stays in reach", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto("/");
+  await mapIdle(page);
+  await page.getByRole("button", { name: "Filters" }).click();
+  const panel = page.getByRole("complementary", { name: "Filters" });
+  await panel.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await expect(panel.getByRole("button", { name: "Clear filters" }).last()).toBeInViewport();
+  const close = panel.getByRole("button", { name: "Close filters" });
+  await expect(close).toBeInViewport();
+  await close.click();
+  await expect(panel).toHaveCount(0);
+});
+
 test("Scenario: First view on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await page.goto("/");

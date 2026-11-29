@@ -19,6 +19,10 @@ Visitors SHALL be able to filter by type, distribution, OpenMRS version, country
 - **WHEN** a visitor opens the filter panel, which has a long list of organisations
 - **THEN** "Clear filters" is right under the heading as well as at the bottom, and both are available only while a filter is on
 
+#### Scenario: Close stays in reach
+- **WHEN** a visitor on a phone scrolls to the bottom of a long filter panel
+- **THEN** the panel's heading and close button stay in view
+
 #### Scenario: Hide closed sites
 - **WHEN** a visitor turns off "Show closed sites"
 - **THEN** closed markers leave the map and the legend's "Closed" entry goes, and a copied URL keeps that choice

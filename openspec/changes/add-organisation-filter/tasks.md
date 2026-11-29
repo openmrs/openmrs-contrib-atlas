@@ -31,6 +31,12 @@
 - [x] 4.2 Run the checks, push to `main` and update `gode`.
 - [x] 4.3 (manual) On staging, choose an organisation and clear it from the top.
 
+## 5. Close stays in reach
+
+- [x] 5.1 Keep each panel's and Share dialog's heading and close button in view while its content scrolls (a sticky `.panel-header`). E2E "Close stays in reach" on a 360 px phone.
+- [x] 5.2 Run the checks, push to `main` and update `gode`.
+- [ ] 5.3 (manual) On a phone, scroll to the bottom of the filters and close them.
+
 ## Workflow follow-up
 
 - Archive with its specs synced once 3.3 passes. Then propose `add-embeddable-map`, which builds on this filter.
