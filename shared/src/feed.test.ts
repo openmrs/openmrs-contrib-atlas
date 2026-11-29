@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { FEED_ITEMS, toRss } from "./feed.ts";
+import { FEED_ITEMS, feedEvents, feedRss, toRss } from "./feed.ts";
+import { NO_FILTERS, parseFilters } from "./filters.ts";
 import { lookupValues, markerRow, markerValues } from "./fixtures.ts";
 import { parseLookups } from "./rows.ts";
 import { COLUMNS, type Cell } from "./schema.ts";
@@ -138,5 +139,111 @@ describe("The feed holds public data only", () => {
   it("Scenario: Deleted marker", () => {
     const rss = toRss(snapshot, log(["2026-11-03T10:00:00.000Z", "a", B, "add", []]), SITE);
     expect(items(rss)).toEqual([]);
+  });
+});
+
+describe("Filtered feeds", () => {
+  const PIH = "9f1c2a6e-0d1b-4c3e-9a51-2f7e8b1d0b01";
+  const LIMA = "9f1c2a6e-0d1b-4c3e-9a51-2f7e8b1d0b02";
+  const NAIROBI = "9f1c2a6e-0d1b-4c3e-9a51-2f7e8b1d0b03";
+  const SHUT = "9f1c2a6e-0d1b-4c3e-9a51-2f7e8b1d0b04";
+  const many = (() => {
+    const { markers } = validateMarkers(
+      markerValues(
+        // Kenya by its coordinates, unless moved.
+        markerRow({
+          id: PIH,
+          name: "PIH Rwinkwavu",
+          organisation: "Partners In Health",
+          latitude: -1.95,
+          longitude: 30.06,
+        }),
+        markerRow({
+          id: LIMA,
+          name: "PIH Lima",
+          organisation: "partners  in health ",
+          type: "Research",
+          latitude: -12.05,
+          longitude: -77.04,
+        }),
+        markerRow({ id: NAIROBI, name: "Nairobi Clinic", organisation: "AMPATH" }),
+        markerRow({ id: SHUT, name: "Shut Clinic", status: "closed" }),
+      ),
+      lookups,
+    );
+    return buildSnapshot(markers, lookups, new Date("2026-11-03T12:00:00Z"));
+  })();
+  const events = feedEvents(
+    log(
+      ["2026-11-01T00:00:00.000Z", "a", PIH, "add", []],
+      ["2026-11-02T00:00:00.000Z", "a", LIMA, "add", []],
+      ["2026-11-03T00:00:00.000Z", "a", NAIROBI, "add", []],
+      ["2026-11-04T00:00:00.000Z", "a", SHUT, "close", ["status"]],
+    ),
+  );
+  const feed = (query: string) =>
+    feedRss(many, events, SITE, parseFilters(new URLSearchParams(query)), new Date("2026-11-05"));
+  const titles = (rss: string) => items(rss).map((i) => i.title);
+  const channel = (rss: string, tag: string) =>
+    new DOMParser().parseFromString(rss, "application/xml").querySelector(`channel > ${tag}`);
+
+  it("events hold only the kind, marker and time, newest first", () => {
+    expect(events[0]).toEqual({ kind: "close", id: SHUT, at: "2026-11-04T00:00:00.000Z" });
+    expect(Object.keys(events[0]!).sort()).toEqual(["at", "id", "kind"]);
+  });
+
+  it("Scenario: An organisation's feed, in any spelling the map matches", () => {
+    const rss = feed("org=partners+in+health");
+    expect(titles(rss)).toEqual(["PIH Lima joins the Atlas", "PIH Rwinkwavu joins the Atlas"]);
+    expect(channel(rss, "title")?.textContent).toBe("OpenMRS Atlas: partners in health");
+    expect(channel(rss, "description")?.textContent).toContain("Organisation: partners in health");
+    expect(channel(rss, "link")?.textContent).toBe(`${SITE}/?org=partners+in+health`);
+    expect(rss).toContain(`href="${SITE}/rss?org=partners+in+health"`);
+  });
+
+  it("Scenario: Several filters", () => {
+    const rss = feed("country=KE&type=Clinical");
+    expect(titles(rss)).toEqual(["Shut Clinic has closed", "Nairobi Clinic joins the Atlas"]);
+    expect(channel(rss, "title")?.textContent).toBe("OpenMRS Atlas: Kenya · Clinical");
+  });
+
+  it("Scenario: Closed sites hidden", () => {
+    const rss = feed("closed=hide&confirmed=2");
+    expect(titles(rss)).not.toContain("Shut Clinic has closed");
+    expect(channel(rss, "title")?.textContent).toBe(
+      "OpenMRS Atlas: Confirmed in the last 2 years · Open sites only",
+    );
+  });
+
+  it("Scenario: Unfiltered feed unchanged", () => {
+    const plain = feedRss(many, events, SITE, NO_FILTERS);
+    expect(feed("map=5/0/0")).toBe(plain);
+    expect(titles(plain)).toHaveLength(4);
+    expect(channel(plain, "title")?.textContent).toBe("OpenMRS Atlas");
+  });
+
+  it("Scenario: Nothing matches", () => {
+    expect(titles(feed("org=Nobody"))).toEqual([]);
+  });
+
+  it("Scenario: A quiet organisation: reaches back past 500 rows", () => {
+    const rows = Array.from(
+      { length: 1200 },
+      (_, i): [string, string, string, string, unknown[]] => [
+        new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
+        "a",
+        NAIROBI,
+        "edit",
+        ["url"],
+      ],
+    );
+    const old = feedEvents(log(["2025-06-01T00:00:00.000Z", "a", PIH, "add", []], ...rows));
+    const rss = feedRss(
+      many,
+      old,
+      SITE,
+      parseFilters(new URLSearchParams("org=Partners+In+Health")),
+    );
+    expect(titles(rss)).toEqual(["PIH Rwinkwavu joins the Atlas"]);
   });
 });

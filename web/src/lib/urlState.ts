@@ -1,5 +1,6 @@
 import type { ListSort } from "./list.ts";
-import { NO_FILTERS, type ColourBy, type Filters, type MapView } from "./types.ts";
+import { appendFilters, parseFilters } from "./filters.ts";
+import type { ColourBy, Filters, MapView } from "./types.ts";
 
 /**
  * Everything a shared link restores. Query parameters:
@@ -36,7 +37,7 @@ const COLOUR_BY: ColourBy[] = ["type", "distribution", "version"];
 
 export function parseUrlState(search: string): UrlState {
   const params = new URLSearchParams(search);
-  const state: UrlState = { colourBy: "type", filters: { ...NO_FILTERS } };
+  const state: UrlState = { colourBy: "type", filters: parseFilters(params) };
 
   const marker = params.get("marker");
   if (marker) state.marker = marker;
@@ -59,18 +60,6 @@ export function parseUrlState(search: string): UrlState {
   const colour = params.get("colour") as ColourBy | null;
   if (colour && COLOUR_BY.includes(colour)) state.colourBy = colour;
 
-  state.filters = {
-    types: params.getAll("type"),
-    distributions: params.getAll("dist"),
-    versions: params.getAll("version"),
-    countries: params.getAll("country"),
-    organisations: params.getAll("org"),
-  };
-  const years = Number(params.get("confirmed"));
-  if (params.has("confirmed") && years > 0) state.filters.confirmedWithinYears = years;
-
-  if (params.get("closed") === "hide") state.filters.hideClosed = true;
-
   return state;
 }
 
@@ -92,6 +81,14 @@ export function viewLink(
   return `${origin.replace(/\/$/, "")}/${page}${query}`;
 }
 
+/** The feed of changes to the sites a view shows (specs/change-feed): its filters only. */
+export function viewFeed(filters: Filters, origin: string): string {
+  const params = new URLSearchParams();
+  appendFilters(params, filters);
+  const query = params.toString();
+  return `${origin.replace(/\/$/, "")}/rss${query ? `?${query}` : ""}`;
+}
+
 export function formatUrlState(state: UrlState): string {
   const params = new URLSearchParams();
   if (state.marker) params.set("marker", state.marker);
@@ -100,16 +97,7 @@ export function formatUrlState(state: UrlState): string {
     params.set("map", `${zoom.toFixed(2)}/${lat.toFixed(4)}/${lng.toFixed(4)}`);
   }
   if (state.colourBy !== "type") params.set("colour", state.colourBy);
-  const { filters } = state;
-  filters.types.forEach((v) => params.append("type", v));
-  filters.distributions.forEach((v) => params.append("dist", v));
-  filters.versions.forEach((v) => params.append("version", v));
-  filters.countries.forEach((v) => params.append("country", v));
-  filters.organisations.forEach((v) => params.append("org", v));
-  if (filters.confirmedWithinYears !== undefined) {
-    params.set("confirmed", String(filters.confirmedWithinYears));
-  }
-  if (filters.hideClosed) params.set("closed", "hide");
+  appendFilters(params, state.filters);
   if (state.panel) params.set("panel", state.panel);
   if (state.panel === "list" && state.sort && state.sort !== "name") params.set("sort", state.sort);
   // "/" is legal in a query string; leaving it unescaped keeps map=5/-1.3/36.8 readable.

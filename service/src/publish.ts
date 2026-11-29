@@ -5,13 +5,18 @@ import {
   parseLookups,
   toCsv,
   toGeoJson,
-  toRss,
+  feedEvents,
+  feedRss,
+  type FeedEvents,
   validateMarkers,
   type Cell,
   type Problem,
 } from "@openmrs-atlas/shared";
 import { planLogoSweep, type LogoStore, type LogoSweepPlan } from "./logos.ts";
 import { refreshCards, type CardOptions, type CardStore } from "./cards/refresh.ts";
+
+/** The feed events a publish saves for filtered feeds (specs/change-feed); site.ts reads them. */
+export const FEED_EVENTS = "feed-events.json";
 
 /** The tabs a publish reads, as the Sheets API returns them (header row first). */
 export interface SheetValues {
@@ -85,12 +90,15 @@ export async function publish(
   let problems: Problem[];
   let snapshot: ReturnType<typeof buildSnapshot>;
   let rss: string;
+  let events: FeedEvents;
   try {
     const lookups = parseLookups(values);
     const validated = validateMarkers(values.markers, lookups);
     problems = validated.problems;
     snapshot = buildSnapshot(validated.markers, lookups, options.now);
-    rss = toRss(snapshot, values.changes, options.siteUrl);
+    // Saved for filtered feeds (specs/change-feed): only each change's time, marker and kind.
+    events = { generated_at: snapshot.generated_at, events: feedEvents(values.changes) };
+    rss = feedRss(snapshot, events.events, options.siteUrl);
   } catch (err) {
     // A missing header is a sheet mistake: refuse, even when forced, and say why in `problems`.
     if (!(err instanceof MissingColumnsError)) throw err;
@@ -137,6 +145,8 @@ export async function publish(
       body: rss,
       contentType: "application/rss+xml; charset=utf-8",
     },
+    // Read by the service for filtered feeds; not in site.ts's PUBLISHED, so never served.
+    { name: FEED_EVENTS, body: JSON.stringify(events), contentType: "application/json" },
     { name: `history/atlas-${stamp}.json`, body: json, contentType: "application/json" },
   ]);
   await Promise.all([files, sheet.writeProblems([...notes, ...problems])]);

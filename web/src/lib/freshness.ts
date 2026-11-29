@@ -1,20 +1,11 @@
+import { lastConfirmed, yearsSince } from "@openmrs-atlas/shared/filters";
 import type { PublicMarker } from "./types.ts";
 
-const MS_PER_YEAR = 365.25 * 24 * 60 * 60 * 1000;
+export { lastConfirmed, yearsSince };
 
 export const FADE_START_YEARS = 2;
 export const FADE_END_YEARS = 5;
 export const MIN_OPACITY = 0.6;
-
-/** The date a marker was last confirmed, falling back to its last update or creation. */
-export function lastConfirmed(marker: PublicMarker): string | undefined {
-  return marker.confirmed_at ?? marker.updated_at ?? marker.created_at;
-}
-
-export function yearsSince(iso: string | undefined, now: Date): number {
-  if (!iso) return Infinity;
-  return (now.getTime() - new Date(iso).getTime()) / MS_PER_YEAR;
-}
 
 /**
  * Full opacity until 2 years after confirmation, then linear down to 60% at 5 years,

@@ -7,6 +7,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./filters": "./src/filters.ts",
     "./freshness": "./src/freshness.ts",
     "./lookups": "./src/lookups.ts",
     "./schema": "./src/schema.ts",

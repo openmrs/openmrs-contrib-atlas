@@ -88,6 +88,7 @@ describe("POST /publish", () => {
       "markers.geojson",
       "markers.csv",
       "rss.xml",
+      "feed-events.json",
       "history/atlas-2026-11-01T12-00-00-000Z.json",
     ]);
     const snapshot = JSON.parse(bucket.files.get("atlas.json")!.body);
@@ -124,6 +125,20 @@ describe("feed", () => {
     expect(rss.body).toContain("<title>Site 1 entry updated</title>");
     expect(rss.body).toContain(`${SITE}/?marker=${id}`);
     expect(rss.body).not.toContain("jdoe");
+  });
+
+  it("saves the feed events for filtered feeds, with nothing but time, marker and kind", async () => {
+    const { sheet, bucket, call } = setup([markerRow(1)]);
+    const id = String(markerRow(1)[0]);
+    sheet.changes = [["2026-11-01T11:00:00.000Z", "jdoe", id, "edit", '["url"]']];
+    await call(asSecret);
+    const saved = bucket.files.get("feed-events.json")!;
+    expect(JSON.parse(saved.body)).toEqual({
+      generated_at: "2026-11-01T12:00:00.000Z",
+      events: [{ kind: "update", id, at: "2026-11-01T11:00:00.000Z" }],
+    });
+    expect(saved.body).not.toContain("jdoe");
+    expect(saved.body).not.toContain("url");
   });
 });
 

@@ -250,6 +250,22 @@ describe("ShareViewDialog (Share this view)", () => {
     expect(track).toHaveBeenCalledWith("share", { method: "embed_copy", source: "view" });
   });
 
+  // specs/change-feed, "Follow a filtered view".
+  it("offers the feed for this view: filters only, recording the copy", async () => {
+    const { user, writeText } = open({ ...PIH, hideClosed: true });
+    const feed = screen.getByRole("textbox", { name: "Feed for this view" }) as HTMLInputElement;
+    expect(feed.value).toBe(`${ORIGIN}/rss?org=Partners+In+Health&closed=hide`);
+    await user.click(screen.getByRole("button", { name: "Copy feed link" }));
+    expect(writeText).toHaveBeenCalledWith(feed.value);
+    expect(track).toHaveBeenCalledWith("share", { method: "feed_copy", source: "view" });
+  });
+
+  it("offers the full feed with no filters", () => {
+    open(NO_FILTERS);
+    const feed = screen.getByRole("textbox", { name: "Feed for this view" }) as HTMLInputElement;
+    expect(feed.value).toBe(`${ORIGIN}/rss`);
+  });
+
   it("closes with Escape", async () => {
     const { user, onClose } = open();
     await user.keyboard("{Escape}");

@@ -50,6 +50,8 @@ The service serves the map site and the published files itself, on the site's ow
 | `/data/cards/<name>`                                         | Social cards                             | as in the table below                        |
 | `/data/world/<name>`                                         | World images and their manifest          | `public, max-age=3600` (manifest: 300)       |
 | `/world`                                                     | The page the world images are drawn from | `no-cache`, with the Content-Security-Policy |
+| `/embed`                                                     | The map other sites frame                | `no-cache`, with the Content-Security-Policy |
+| `/rss?<filters>`                                             | A filtered feed, built on request        | `public, max-age=300`                        |
 
 Nothing else in `DATA_DIR` is served: `history/` and any other path answer `404`. Addresses
 ending in `.html` redirect to the clean address (`/reminder.html` to `/reminder`). Every response
@@ -142,10 +144,16 @@ backs up):
 | `markers.geojson`           | `/data/markers.geojson`                    |
 | `markers.csv`               | `/data/markers.csv`                        |
 | `rss.xml`                   | `/rss`                                     |
+| `feed-events.json`          | not served (read for filtered feeds)       |
 | `history/atlas-<time>.json` | not served (the nightly run keeps 90 days) |
 | `logos/<name>.webp`         | `/data/logos/<name>.webp`                  |
 | `cards/…`                   | `/data/cards/…`                            |
 | `world/…`                   | `/data/world/…`                            |
+
+`/rss` with any of the map's filters (`type`, `dist`, `version`, `country`, `org`, `confirmed`,
+`closed`) is built on request from `atlas.json` and `feed-events.json`, which each publish writes
+(specs/change-feed). The events hold only the time, marker and kind of each of the newest 5,000
+changes. Until the first publish that writes them, a filtered feed answers 503.
 
 Each file is written to a temporary file beside it and then renamed into place, so a visitor
 gets the old file or the new one whole, never part of one.

@@ -11,7 +11,8 @@ export type ShareMethod =
   | "badge_copy"
   | "image_download"
   | "view_link"
-  | "embed_copy";
+  | "embed_copy"
+  | "feed_copy";
 
 /** Where the Share dialog was opened from; "view" is the top bar's Share this view. */
 export type ShareSource = "details" | "prompt" | "email" | "view";

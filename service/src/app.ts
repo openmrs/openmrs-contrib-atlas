@@ -224,7 +224,7 @@ export function createApp(input: AppDeps) {
   }
 
   // Last, so the site's catch-all never shadows the routes above.
-  if (deps.site) mountSite(app, deps.site);
+  if (deps.site) mountSite(app, { siteUrl: deps.siteUrl, now: deps.now, ...deps.site });
 
   /** The daily jobs, for the service's own timer (scheduler.ts) and tests. */
   const jobs = {

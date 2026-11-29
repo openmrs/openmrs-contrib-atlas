@@ -3,7 +3,7 @@ import { track } from "../lib/analytics.ts";
 import { hasFilters } from "../lib/filters.ts";
 import { EMBED_SIZE, clampSize, embedSnippet, type ShareMethod } from "../lib/share.ts";
 import type { ColourBy, Filters, MapView } from "../lib/types.ts";
-import { viewLink } from "../lib/urlState.ts";
+import { viewFeed, viewLink } from "../lib/urlState.ts";
 
 interface Props {
   view?: MapView;
@@ -34,6 +34,7 @@ export function ShareViewDialog({
   const dialog = useRef<HTMLDivElement>(null);
   const linkField = useRef<HTMLInputElement>(null);
   const snippetField = useRef<HTMLTextAreaElement>(null);
+  const feedField = useRef<HTMLInputElement>(null);
   const copyLink = useRef<HTMLButtonElement>(null);
   const [fullWidth, setFullWidth] = useState(true);
   const [width, setWidth] = useState("800");
@@ -44,6 +45,7 @@ export function ShareViewDialog({
   const clearStatus = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const link = viewLink({ view, colourBy, filters }, origin);
+  const feed = viewFeed(filters, origin);
   const src = viewLink({ view: fit ? undefined : view, colourBy, filters }, origin, "embed");
   const snippet = embedSnippet(
     src,
@@ -247,6 +249,31 @@ export function ShareViewDialog({
           >
             Copy code
           </button>
+        </section>
+
+        <section className="share-feed">
+          <h3>Follow this view</h3>
+          <p className="hint">
+            {hasFilters(filters)
+              ? "A feed of the newest changes to the sites shown, for a feed reader or website."
+              : "A feed of the newest changes to the Atlas, for a feed reader or website."}
+          </p>
+          <div className="copy-row">
+            <input
+              ref={feedField}
+              aria-label="Feed for this view"
+              readOnly
+              value={feed}
+              onFocus={(e) => e.currentTarget.select()}
+            />
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => void copy(feed, feedField.current, "feed_copy", "Feed link copied")}
+            >
+              Copy feed link
+            </button>
+          </div>
         </section>
 
         <p className="share-status" role="status">

@@ -13,6 +13,27 @@ let app: ReturnType<typeof createApp>;
 const STAGING_KEYCLOAK = "https://id-stg.openmrs.org/realms/openmrs";
 const PRODUCTION_KEYCLOAK = "https://id.openmrs.org/realms/openmrs";
 
+const marker = (id: string, name: string, organisation: string) => ({
+  id,
+  name,
+  organisation,
+  type: "Clinical",
+  status: "active",
+  country: "KE",
+  latitude: -1.29,
+  longitude: 36.82,
+});
+const SNAPSHOT = {
+  generated_at: "2026-11-28T03:00:00.000Z",
+  markers: [
+    marker("m1", "PIH Clinic", "Partners In Health"),
+    marker("m2", "Other Clinic", "AMPATH"),
+  ],
+  types: [],
+  distributions: [],
+  versions: [],
+};
+
 async function put(path: string, body: string) {
   await mkdir(join(root, path, ".."), { recursive: true });
   await writeFile(join(root, path), body);
@@ -29,7 +50,7 @@ beforeAll(async () => {
   await put("web/assets/thing-abc123.xyz", "a type the service doesn't know");
   await put("web/favicon-32.png", "png");
   await put("web/.hidden", "secret");
-  await put("data/atlas.json", JSON.stringify({ markers: [] }));
+  await put("data/atlas.json", JSON.stringify(SNAPSHOT));
   await put("data/markers.csv", "id\n");
   await put("data/markers.geojson", "{}");
   await put("data/rss.xml", "<rss/>");
@@ -217,6 +238,43 @@ describe("the map site", () => {
       commit: "abc1234",
     });
     expect((await get("/api/markers")).status).toBe(503);
+  });
+});
+
+describe("Filtered feeds (specs/change-feed)", () => {
+  it("serves the published file without filters, and builds a filtered feed with them", async () => {
+    // Before the first publish that saves the events, a filtered feed isn't available yet.
+    const early = await get("/rss?org=partners+in+health");
+    expect(early.status).toBe(503);
+    expect(early.headers.get("Cache-Control")).toBe("no-cache");
+
+    await put(
+      "data/feed-events.json",
+      JSON.stringify({
+        generated_at: SNAPSHOT.generated_at,
+        events: [
+          { kind: "add", id: "m2", at: "2026-11-27T00:00:00.000Z" },
+          { kind: "add", id: "m1", at: "2026-11-26T00:00:00.000Z" },
+        ],
+      }),
+    );
+    for (const path of ["/rss", "/rss?map=5/0/0&marker=m1"]) {
+      expect(await (await get(path)).text()).toBe("<rss/>");
+    }
+    const res = await get("/rss?org=partners+in+health");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("application/rss+xml; charset=utf-8");
+    expect(res.headers.get("Cache-Control")).toBe(CACHE.published);
+    const body = await res.text();
+    expect(body).toContain("<title>OpenMRS Atlas: partners in health</title>");
+    expect(body).toContain("<title>PIH Clinic joins the Atlas</title>");
+    expect(body).not.toContain("Other Clinic");
+    expect(body).toContain("https://atlas.example.org/?marker=m1");
+    expect((await get("/rss?org=Nobody")).status).toBe(200);
+  });
+
+  it("Scenario: Events file not served", async () => {
+    expect((await get("/data/feed-events.json")).status).toBe(404);
   });
 });
 

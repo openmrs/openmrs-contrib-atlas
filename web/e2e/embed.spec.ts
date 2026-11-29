@@ -38,6 +38,11 @@ test.describe("Share this view", () => {
     await expect(snippet).toHaveValue(/embed\?map=3\.00\/-10\.0000\/-70\.0000&amp;org=/);
     await expect(snippet).toHaveValue(/width="640" height="480"/);
 
+    // specs/change-feed, "Follow a filtered view": the filters, without the map area.
+    await expect(dialog.getByRole("textbox", { name: "Feed for this view" })).toHaveValue(
+      "http://localhost:4173/rss?org=partners+in+health",
+    );
+
     await dialog.getByRole("button", { name: "Copy link" }).click();
     await expect(dialog.getByRole("status")).toHaveText("Link copied");
     await page.keyboard.press("Escape");
@@ -180,4 +185,11 @@ test.describe("Framing (specs/deployment)", () => {
       }
     });
   }
+});
+
+// specs/change-feed, "Feed reader finds the feed".
+test("Scenario: Feed reader finds the feed", async ({ page }) => {
+  await page.goto("/");
+  const feed = page.locator('link[rel="alternate"][type="application/rss+xml"]');
+  await expect(feed).toHaveAttribute("href", "/rss");
 });

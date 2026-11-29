@@ -2,6 +2,13 @@ import { readFile, stat } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 import type { Context, Hono } from "hono";
 import { compress } from "hono/compress";
+import {
+  feedRss,
+  hasFilters,
+  parseFilters,
+  type AtlasSnapshot,
+  type FeedEvents,
+} from "@openmrs-atlas/shared";
 
 /**
  * The map site, the published files and the logos, all served by the service on the site's own
@@ -14,6 +21,41 @@ export interface SiteConfig {
   dataDir: string;
   /** The environment's Keycloak issuer: its origin is the only sign-in host the policy allows. */
   keycloakIssuer?: string;
+  /** The public site, for links in filtered feeds; the request's own origin when not given. */
+  siteUrl?: string;
+  now?: () => Date;
+}
+
+/** The feed events a publish saves for filtered feeds (publish.ts); never served as a file. */
+const FEED_EVENTS = "feed-events.json";
+
+/**
+ * The published markers and saved feed events, read again only when a publish has replaced
+ * either file, so a filtered feed costs no file reads most of the time (specs/change-feed).
+ */
+function feedSource(dataDir: string) {
+  let cached: { stamp: string; snapshot: AtlasSnapshot; events: FeedEvents } | undefined;
+  return async () => {
+    const paths = [resolve(dataDir, "atlas.json"), resolve(dataDir, FEED_EVENTS)] as const;
+    let stamp: string;
+    try {
+      stamp = (await Promise.all(paths.map((p) => stat(p)))).map((s) => s.mtimeMs).join("/");
+    } catch {
+      return undefined;
+    }
+    if (cached?.stamp !== stamp) {
+      try {
+        const [snapshot, events] = await Promise.all(
+          paths.map(async (p) => JSON.parse(await readFile(p, "utf8")) as unknown),
+        );
+        cached = { stamp, snapshot: snapshot as AtlasSnapshot, events: events as FeedEvents };
+      } catch {
+        // Replaced between the stat and the read: the next request reads the new pair.
+        return cached;
+      }
+    }
+    return cached;
+  };
 }
 
 /**
@@ -201,7 +243,27 @@ export function mountSite(app: Hono, config: SiteConfig): void {
     const sent = path && (await sendFile(c, path, { "Cache-Control": dataCache(name) }));
     return sent || notFound(c);
   };
-  app.get("/rss", (c) => data(c, "rss.xml"));
+  // The full feed is the published file; with any of the map's filters, it's built on request
+  // from the latest publish (specs/change-feed, "Filtered feeds").
+  const source = feedSource(dataDir);
+  app.get("/rss", async (c) => {
+    const url = new URL(c.req.url);
+    const filters = parseFilters(url.searchParams);
+    if (!hasFilters(filters)) return data(c, "rss.xml");
+    const loaded = await source();
+    if (!loaded) {
+      return c.text("Filtered feeds start working after the next publish. Try again soon.", 503, {
+        "Cache-Control": "no-cache",
+        "Retry-After": "600",
+      });
+    }
+    const site = config.siteUrl || url.origin;
+    const now = config.now?.() ?? new Date();
+    return c.body(feedRss(loaded.snapshot, loaded.events.events, site, filters, now), 200, {
+      "Content-Type": TYPES[".xml"]!,
+      "Cache-Control": CACHE.published,
+    });
+  });
   app.get("/data/*", (c) => data(c, dataFile(c.req.path.slice("/data/".length))));
 
   if (!webDir) return;
