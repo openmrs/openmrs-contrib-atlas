@@ -33,7 +33,7 @@ export function ContactDialog({ marker, username, onClose }: Props) {
   const [errors, setErrors] = useState<FieldError[]>([]);
   const [error, setError] = useState<string>();
   const [sending, setSending] = useState(false);
-  const [done, setDone] = useState<"sent" | "confirm">();
+  const [done, setDone] = useState<"sent" | "confirm" | "withheld">();
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
@@ -85,7 +85,9 @@ export function ContactDialog({ marker, username, onClose }: Props) {
         { name, message, ...(signedIn ? {} : { email }), ...(website ? { website } : {}) },
         signedIn,
       );
-      track("contact_sent", { marker_id: marker.id, signed_in: signedIn ? "yes" : "no" });
+      if (state !== "withheld") {
+        track("contact_sent", { marker_id: marker.id, signed_in: signedIn ? "yes" : "no" });
+      }
       setDone(state);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -139,6 +141,19 @@ export function ContactDialog({ marker, username, onClose }: Props) {
           <div role="status">
             <p>
               <strong>Message sent.</strong> Replies will come to the email on your OpenMRS ID.
+            </p>
+            <button type="button" className="primary" onClick={onClose}>
+              Done
+            </button>
+          </div>
+        )}
+
+        {done === "withheld" && (
+          <div role="status">
+            <p>
+              <strong>Nothing was emailed.</strong> This is a test copy of the Atlas, which only
+              sends email to addresses on its list, and{" "}
+              {signedIn ? "this site's contact address" : "your address"} isn't on it.
             </p>
             <button type="button" className="primary" onClick={onClose}>
               Done

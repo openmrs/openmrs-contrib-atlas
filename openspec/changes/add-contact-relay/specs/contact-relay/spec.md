@@ -117,3 +117,14 @@ No row SHALL hold an email address, a name or the message. The tab SHALL never b
 #### Scenario: Admin reviews volume
 - **WHEN** an admin opens `messages`
 - **THEN** they see when each marker was written to and by whom, if the sender was signed in, but no addresses or message text
+
+### Requirement: Held-back email is reported
+When the email allowlist holds back a confirmation email or a relayed message, the sender SHALL be told that this copy of the Atlas only emails listed addresses and nothing was sent. They SHALL NOT be told to check their email or that the message was sent. A held-back confirmation SHALL keep no pending message and use none of the address's daily confirmations.
+
+#### Scenario: Unlisted visitor on staging
+- **WHEN** a visitor whose address isn't on staging's allowlist asks to send a message
+- **THEN** the form says no email was sent because the address isn't on the test site's list, and doesn't say to check their email
+
+#### Scenario: Unlisted recipient on staging
+- **WHEN** a signed-in person writes to a marker whose contact email isn't on staging's allowlist
+- **THEN** the form says the message wasn't delivered because this test copy only emails listed addresses, and `messages` records it as `withheld`

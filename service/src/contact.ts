@@ -106,12 +106,15 @@ export function createContact(deps: ContactDeps) {
   const delivered = (status: SendResult["status"]): MessageResult | undefined =>
     status === "sent" ? "sent" : status === "withheld" ? "withheld" : undefined;
 
-  /** Relays a message to the marker's contact email; the marker's daily use is already taken. */
+  /**
+   * Relays a message to the marker's contact email; the marker's daily use is already taken.
+   * Undefined when it failed; `withheld` when an allowlist (staging) held it back.
+   */
   async function relay(
     target: { id: string; name: string; email: string },
     message: Omit<RelayedMessage, "markerId" | "markerName">,
     replyTo: string,
-  ): Promise<boolean> {
+  ): Promise<"sent" | "withheld" | undefined> {
     const result = await deps.mailer.send({
       to: target.email,
       replyTo,
@@ -124,7 +127,7 @@ export function createContact(deps: ContactDeps) {
     });
     const outcome = delivered(result.status);
     await record(target.id, message.username ?? "", outcome ?? "failed");
-    return outcome !== undefined;
+    return outcome as "sent" | "withheld" | undefined;
   }
 
   const fieldErrors = (errors: FieldError[]) => ({ error: "Please check the form.", errors });
@@ -167,13 +170,15 @@ export function createContact(deps: ContactDeps) {
       return c.json({ state: "limited", error: BUSY_MARKER }, 429);
     }
     p.sent = true;
-    const ok = await relay(target, { senderName: p.name, message: p.message }, p.email);
-    if (!ok) {
+    const outcome = await relay(target, { senderName: p.name, message: p.message }, p.email);
+    if (!outcome) {
       p.sent = false;
       perMarker.giveBack(target.id, now);
       return c.json({ state: "failed", ...failed }, 502);
     }
-    return c.json({ state: "sent" });
+    // Held back by staging's allowlist: say so, rather than "sent" (specs/contact-relay).
+    if (outcome === "withheld") perMarker.giveBack(target.id, now);
+    return c.json({ state: outcome });
   });
 
   app.post("/:id", async (c) => {
@@ -230,17 +235,18 @@ export function createContact(deps: ContactDeps) {
         await record(id, person.username, "limited");
         return c.json({ error: BUSY_MARKER }, 429);
       }
-      const ok = await relay(
+      const outcome = await relay(
         target,
         { senderName: name, username: person.username, message },
         person.email!,
       );
-      if (!ok) {
+      if (!outcome || outcome === "withheld") {
         if (!person.admin) perPerson.giveBack(person.username, now);
         perMarker.giveBack(id, now);
-        return c.json(failed, 502);
       }
-      return c.json({ state: "sent" });
+      if (!outcome) return c.json(failed, 502);
+      // Held back by staging's allowlist: say so, rather than "sent" (specs/contact-relay).
+      return c.json({ state: outcome });
     }
 
     // Not signed in: email a link to confirm the address first.
@@ -270,12 +276,14 @@ export function createContact(deps: ContactDeps) {
       markers: [id],
       ...renderContactConfirm({ markerName: target.name, link }),
     });
-    if (!delivered(result.status)) {
+    const outcome = delivered(result.status);
+    if (outcome !== "sent") {
       pending.delete(pendingId);
       confirmations.giveBack(key, now);
-      return c.json(failed, 502);
     }
-    return c.json({ state: "confirm" });
+    if (!outcome) return c.json(failed, 502);
+    // Held back by staging's allowlist: no link was sent, so don't say to check for one.
+    return c.json({ state: outcome === "withheld" ? "withheld" : "confirm" });
   });
 
   async function tokenFrom(c: { req: { json: () => Promise<unknown> } }) {

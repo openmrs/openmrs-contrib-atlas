@@ -120,6 +120,19 @@ function Body({ phase, onSend }: { phase: Phase; onSend: (view: View) => void })
           </p>
         </>
       );
+    case "withheld":
+      return (
+        <>
+          <h2>Your message wasn't delivered</h2>
+          <p>
+            This is a test copy of the Atlas, which only sends email to addresses on its list, and
+            this site's contact address isn't on it.
+          </p>
+          <p>
+            <a href={mapLink(view.marker?.id)}>Back to the map</a>
+          </p>
+        </>
+      );
     case "already":
       return (
         <>

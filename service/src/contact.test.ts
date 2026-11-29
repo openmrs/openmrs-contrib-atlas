@@ -167,10 +167,13 @@ describe("Signed-in senders", () => {
     expect(messages()).toEqual([[ID, NOW.toISOString(), "ana", "trapped"]]);
   });
 
-  it("records a staging-withheld message, and tells the sender it went", async () => {
+  it("Scenario: Unlisted recipient on staging", async () => {
     mailer.result = { status: "withheld" };
-    expect((await send()).body).toEqual({ state: "sent" });
+    expect((await send()).body).toEqual({ state: "withheld" });
     expect(messages()[0]![3]).toBe("withheld");
+    // Nothing went, so nothing counts against the day's limits.
+    mailer.result = { status: "sent" };
+    for (let i = 0; i < 10; i++) expect((await send()).status).toBe(200);
   });
 
   it("gives the day's uses back when the email fails", async () => {
@@ -207,6 +210,22 @@ describe("Confirming an address", () => {
     expect(relayed).toMatchObject({ to: SECRET_EMAIL, replyTo: "visitor@example.org" });
     expect(relayed!.text).toContain("confirmed their email address by opening a link");
     expect(messages()).toEqual([[ID, later(3).toISOString(), "", "sent"]]);
+  });
+
+  it("Scenario: Unlisted visitor on staging", async () => {
+    mailer.result = { status: "withheld" };
+    expect((await ask()).body).toEqual({ state: "withheld" });
+    // No link went out, so no pending message, and the address keeps its 3 a day.
+    mailer.result = { status: "sent" };
+    for (let i = 0; i < 3; i++) expect((await ask()).body).toEqual({ state: "confirm" });
+  });
+
+  it("reports a relayed message held back after confirming", async () => {
+    await ask();
+    mailer.result = { status: "withheld" };
+    expect((await call(undefined, "/send", { token: emailedToken() })).body).toEqual({
+      state: "withheld",
+    });
   });
 
   it("Scenario: Too late", async () => {

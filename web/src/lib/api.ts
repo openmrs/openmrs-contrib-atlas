@@ -164,8 +164,11 @@ export function savedNotice(published: boolean): string {
     : "Saved. Others will see this after the next publish, within a day at most.";
 }
 
-/** What sending a message did: delivered, or waiting for the visitor to confirm their address. */
-export type ContactState = "sent" | "confirm";
+/**
+ * What sending a message did: delivered, waiting for the visitor to confirm their address, or
+ * held back by a test site's email allowlist (staging), so nothing was emailed.
+ */
+export type ContactState = "sent" | "confirm" | "withheld";
 
 /**
  * Sends a message through a marker's Contact form (specs/contact-relay). Signed in, it goes as

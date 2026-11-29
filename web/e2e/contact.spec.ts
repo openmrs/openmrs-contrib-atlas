@@ -121,6 +121,21 @@ test.describe("Contact from the marker details", () => {
     expect(sent[0]!.body).toEqual({ name: "ana", message: "Hello from a signed-in person." });
   });
 
+  test("Scenario: Unlisted visitor on staging", async ({ page }) => {
+    await kampalaContact(page, true);
+    await stubApi(page, { [ids.kampala]: { status: 200, body: { state: "withheld" } } });
+    await page.goto(openKampala);
+    await page.getByRole("button", { name: "Contact" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Your name").fill("Visitor");
+    await dialog.getByLabel("Your email address").fill("visitor@example.org");
+    await dialog.getByLabel("Message").fill("Hello, how is the rollout going?");
+    await dialog.getByRole("button", { name: "Send" }).click();
+    await expect(dialog.getByText("Nothing was emailed.")).toBeVisible();
+    await expect(dialog.getByText("your address isn't on it", { exact: false })).toBeVisible();
+    await expect(dialog.getByText("Check your email.")).toHaveCount(0);
+  });
+
   test("shows the service's reasons beside the fields, keeping what was typed", async ({
     page,
   }) => {
@@ -184,6 +199,18 @@ test.describe("Confirming an address: the emailed link's page", () => {
     await expect(page.getByRole("heading", { name: "Message sent" })).toBeVisible();
     expect(sent.map((s) => s.path)).toEqual(["/contact/view", "/contact/send"]);
     expect(sent.every((s) => s.auth === undefined)).toBe(true);
+  });
+
+  test("Scenario: Unlisted recipient on staging, after confirming", async ({ page }) => {
+    await stubApi(page, {
+      view: { status: 200, body: view },
+      send: { status: 200, body: { state: "withheld" } },
+    });
+    await page.goto("/message.html#tok");
+    await page.getByRole("button", { name: "Send my message" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Your message wasn't delivered" }),
+    ).toBeVisible();
   });
 
   test("Scenario: Too late", async ({ page }) => {
