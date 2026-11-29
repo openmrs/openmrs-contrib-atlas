@@ -10,7 +10,7 @@ import { clampSize, embedSnippet } from "../lib/share.ts";
 import { NO_FILTERS, type AtlasSnapshot, type PublicMarker } from "../lib/types.ts";
 import { parseUrlState, viewLink } from "../lib/urlState.ts";
 import { EmbedCard, EmbedStrip } from "./EmbedPage.tsx";
-import { FIT_MAX_ZOOM, countsText, markersBounds } from "./view.ts";
+import { FIT_MAX_ZOOM, countsText, fromEmbed, markerFromEmbed, markersBounds } from "./view.ts";
 
 const track = vi.hoisted(() => vi.fn());
 vi.mock("../lib/analytics.ts", () => ({ track }));
@@ -123,6 +123,20 @@ describe("embed page helpers (Embed page)", () => {
   });
 });
 
+describe("links out of the embed", () => {
+  it("are tagged utm_source=embed", () => {
+    expect(fromEmbed(`${ORIGIN}/`)).toBe(`${ORIGIN}/?utm_source=embed`);
+    expect(fromEmbed(`${ORIGIN}/?org=A`)).toBe(`${ORIGIN}/?org=A&utm_source=embed`);
+    expect(markerFromEmbed("a b", `${ORIGIN}/`)).toBe(`${ORIGIN}/?marker=a%20b&utm_source=embed`);
+  });
+
+  it("don't change what the Atlas opens", () => {
+    const state = parseUrlState(new URL(fromEmbed(`${ORIGIN}/?org=A&map=3/1/2`)).search);
+    expect(state.filters.organisations).toEqual(["A"]);
+    expect(state.view).toEqual({ zoom: 3, lat: 1, lng: 2 });
+  });
+});
+
 describe("EmbedStrip (Embed strip)", () => {
   const atlasUrl = `${ORIGIN}/?org=A`;
 
@@ -169,7 +183,7 @@ describe("EmbedCard (Embed marker card)", () => {
     expect(card.textContent).toContain("Partners In Health");
     expect(card.textContent).toContain("Clinical · Uganda");
     const open = screen.getByRole("link", { name: "Open in the Atlas" });
-    expect(open.getAttribute("href")).toBe(`${ORIGIN}/marker/k-1`);
+    expect(open.getAttribute("href")).toBe(`${ORIGIN}/?marker=k-1&utm_source=embed`);
     expect(open.getAttribute("target")).toBe("_blank");
   });
 

@@ -5,13 +5,12 @@ import { legendEntries, palette } from "../lib/colours.ts";
 import { countryName } from "../lib/countries.ts";
 import { applyFilters, hasFilters } from "../lib/filters.ts";
 import { listsOf } from "../lib/groups.ts";
-import { permalink } from "../lib/share.ts";
 import { computeStats } from "../lib/stats.ts";
 import type { AtlasSnapshot, MapView, PublicMarker } from "../lib/types.ts";
 import { parseUrlState, viewLink } from "../lib/urlState.ts";
 import { AtlasMap } from "../map/AtlasMap.tsx";
 import { LAYERS, toFeatures } from "../map/layers.ts";
-import { FIT_MAX_ZOOM, countsText, markersBounds } from "./view.ts";
+import { FIT_MAX_ZOOM, countsText, fromEmbed, markerFromEmbed, markersBounds } from "./view.ts";
 
 type Load = { state: "loading" } | { state: "error" } | { state: "ready"; snapshot: AtlasSnapshot };
 
@@ -86,7 +85,9 @@ export function EmbedPage({ search, origin }: Props) {
     [markers, initial],
   );
 
-  const atlasUrl = viewLink({ view, colourBy: initial.colourBy, filters: initial.filters }, origin);
+  const atlasUrl = fromEmbed(
+    viewLink({ view, colourBy: initial.colourBy, filters: initial.filters }, origin),
+  );
   const message =
     load.state === "error"
       ? "The Atlas couldn't be loaded."
@@ -185,7 +186,7 @@ export function EmbedCard({ marker, origin, onClose }: CardProps) {
       <h2>{marker.name}</h2>
       {marker.organisation && <p className="embed-org">{marker.organisation}</p>}
       {facts && <p>{facts}</p>}
-      <a href={permalink(marker.id, origin)} target="_blank" rel="noopener">
+      <a href={markerFromEmbed(marker.id, origin)} target="_blank" rel="noopener">
         Open in the Atlas
       </a>
     </section>

@@ -73,7 +73,11 @@ Choosing a marker in the embed SHALL show a small card with its name, organisati
 
 #### Scenario: Marker chosen
 - **WHEN** a visitor clicks a marker in the embed
-- **THEN** a card shows its name, organisation, type and country, and "Open in the Atlas" links to the marker's permalink in a new tab
+- **THEN** a card shows its name, organisation, type and country, and "Open in the Atlas" links to `/?marker=<id>` in a new tab
+
+#### Scenario: Visits from an embed
+- **WHEN** a visitor follows "OpenMRS Atlas" or "Open in the Atlas" from an embed
+- **THEN** the address carries `utm_source=embed`, and Google Analytics, where configured, records the visit as coming from an embed
 
 #### Scenario: Card closed
 - **WHEN** the card is open and the visitor presses Escape

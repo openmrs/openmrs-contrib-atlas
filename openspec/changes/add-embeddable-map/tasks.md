@@ -42,6 +42,11 @@
   - share a filtered view and open the link;
   - paste the embed snippet into a page on another site (a local HTML file served from any host works) and check the map, strip, card and links, on a desktop and a phone.
 
+## 5. Visits from embeds
+
+- [x] 5.1 Tag the strip's and the card's links with `utm_source=embed` (the card links to `/?marker=<id>`, since the permalink page's redirect drops the tag), and give Google Analytics the address as opened, before the app rewrites it. Unit tests for the links and for `initAnalytics`; the e2e embed test checks both links.
+- [x] 5.2 Run the checks, push to `main` and update `gode`.
+
 ## Workflow follow-up
 
 - Archive with its specs synced once 4.4 passes. Remove M10 from `openspec/backlog.md`. Then release 4.2 with the other four changes.

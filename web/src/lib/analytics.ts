@@ -19,7 +19,9 @@ export function initAnalytics(gaId = config.gaId): void {
     window.dataLayer!.push(arguments);
   };
   window.gtag("js", new Date());
-  window.gtag("config", gaId);
+  // The address as opened, before the app rewrites it: campaign tags such as utm_source=embed
+  // are dropped from the address bar, and gtag.js reads the page only once it has loaded.
+  window.gtag("config", gaId, { page_location: window.location.href });
   const script = document.createElement("script");
   script.async = true;
   script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`;

@@ -21,6 +21,19 @@ export function markersBounds(
   ];
 }
 
+/**
+ * Tags a link out of the embed, so visits that start from an embedded map show as their own
+ * source in Google Analytics. The embed itself sends nothing (specs/map-embed).
+ */
+export function fromEmbed(url: string): string {
+  return `${url}${url.includes("?") ? "&" : "?"}utm_source=embed`;
+}
+
+/** A marker on the Atlas, from the embed: straight to the map, so the tag isn't lost in a redirect. */
+export function markerFromEmbed(id: string, origin: string): string {
+  return fromEmbed(`${origin.replace(/\/$/, "")}/?marker=${encodeURIComponent(id)}`);
+}
+
 const count = (value: number, one: string, many: string) =>
   `${value.toLocaleString("en")} ${value === 1 ? one : many}`;
 

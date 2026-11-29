@@ -97,7 +97,10 @@ test.describe("Embed page", () => {
     // Scenario: Open the full Atlas, at the same view and filters.
     const title = page.getByRole("link", { name: /OpenMRS Atlas/ });
     await expect(title).toHaveAttribute("target", "_blank");
-    await expect(title).toHaveAttribute("href", /\/\?map=8\.00\/.*&org=Partners\+In\+Health$/);
+    await expect(title).toHaveAttribute(
+      "href",
+      /\/\?map=8\.00\/.*&org=Partners\+In\+Health&utm_source=embed$/,
+    );
 
     // Scenario: Marker chosen, then Card closed.
     await clickAt(page, LIMA);
@@ -106,7 +109,7 @@ test.describe("Embed page", () => {
     await expect(card).toContainText("Evaluation · Peru");
     await expect(card.getByRole("link", { name: "Open in the Atlas" })).toHaveAttribute(
       "href",
-      /\/marker\/e2e00000-0000-4000-8000-000000000006$/,
+      /\/\?marker=e2e00000-0000-4000-8000-000000000006&utm_source=embed$/,
     );
     await page.keyboard.press("Escape");
     await expect(card).toHaveCount(0);
