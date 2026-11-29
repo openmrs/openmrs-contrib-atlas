@@ -467,3 +467,25 @@ test("Usage analytics: Scenario: Staging without analytics", async ({ page }) =>
   await page.getByRole("option", { name: /Nairobi/ }).click();
   expect(analytics).toEqual([]);
 });
+
+test("Top bar tooltips: Scenario: Hover over an icon button", async ({ page }) => {
+  await page.goto("/");
+  await mapIdle(page);
+  const filters = page.getByRole("button", { name: "Filters", exact: true });
+  await filters.hover();
+  await expect
+    .poll(() => filters.evaluate((el) => getComputedStyle(el, "::after").opacity))
+    .toBe("1");
+  await page.screenshot({ path: `${process.env.TIP_SHOT ?? "test-results/tooltip"}-filters.png` });
+  const list = page.getByRole("button", { name: "List", exact: true });
+  const tip = () =>
+    list.evaluate((el) => {
+      const after = getComputedStyle(el, "::after");
+      return { content: after.content, opacity: after.opacity };
+    });
+  expect((await tip()).opacity).toBe("0");
+  await list.hover();
+  await expect.poll(async () => (await tip()).opacity).toBe("1");
+  expect((await tip()).content).toBe('"List the sites in view"');
+  await page.screenshot({ path: `${process.env.TIP_SHOT ?? "test-results/tooltip"}-list.png` });
+});

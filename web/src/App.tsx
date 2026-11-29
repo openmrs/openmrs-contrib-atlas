@@ -317,7 +317,7 @@ export function App({ signInError }: { signInError?: string }) {
             type="button"
             className="search-filter"
             aria-label={hasFilters(filters) ? "Filters (on)" : "Filters"}
-            title="Filters"
+            data-tip="Filter the map"
             aria-expanded={panel === "filters"}
             disabled={formOpen}
             onClick={() => setPanel((p) => (p === "filters" ? undefined : "filters"))}
@@ -330,7 +330,7 @@ export function App({ signInError }: { signInError?: string }) {
           type="button"
           className="secondary tool"
           aria-label="List"
-          title="List"
+          data-tip="List the sites in view"
           aria-expanded={panel === "list"}
           disabled={!snapshot || formOpen}
           onClick={() => {
@@ -345,7 +345,7 @@ export function App({ signInError }: { signInError?: string }) {
           type="button"
           className="secondary tool share-view-tool"
           aria-label="Share this map"
-          title="Share this map"
+          data-tip="Share or embed this map"
           aria-haspopup="dialog"
           disabled={!snapshot || formOpen}
           onClick={() => setSharingView(true)}
@@ -356,7 +356,7 @@ export function App({ signInError }: { signInError?: string }) {
           type="button"
           className="secondary tool"
           aria-label="Download"
-          title="Download"
+          data-tip="Download data and images"
           aria-expanded={panel === "download"}
           disabled={!snapshot || formOpen}
           onClick={() => setPanel((p) => (p === "download" ? undefined : "download"))}
