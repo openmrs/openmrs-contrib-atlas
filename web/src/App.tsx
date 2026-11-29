@@ -30,6 +30,9 @@ import { AtlasMap, revealMarker } from "./map/AtlasMap.tsx";
 import { toFeatures } from "./map/layers.ts";
 
 // Loaded only by people who open them, so the map's first load stays small.
+const ContactDialog = lazy(() =>
+  import("./components/ContactDialog.tsx").then((m) => ({ default: m.ContactDialog })),
+);
 const MarkerForm = lazy(() =>
   import("./components/MarkerForm.tsx").then((m) => ({ default: m.MarkerForm })),
 );
@@ -75,6 +78,8 @@ export function App({ signInError }: { signInError?: string }) {
   );
   const [shareFor, setShareFor] = useState<{ id: string; source: ShareSource }>();
   const [sharingView, setSharingView] = useState(false);
+  // The marker whose Contact form is open (specs/contact-relay).
+  const [contactId, setContactId] = useState<string>();
   // The marker opened from My markers or the list, which can go back there; and the entry to
   // return to.
   const [cameFrom, setCameFrom] = useState<{ panel: ListPanel; id: string }>();
@@ -158,6 +163,8 @@ export function App({ signInError }: { signInError?: string }) {
   const shareMarker = shareFor && allMarkers.find((m) => m.id === shareFor.id);
   const closeShare = useCallback(() => setShareFor(undefined), []);
   const closeShareView = useCallback(() => setSharingView(false), []);
+  const contactMarker = contactId ? allMarkers.find((m) => m.id === contactId) : undefined;
+  const closeContact = useCallback(() => setContactId(undefined), []);
   const order = useMemo(
     () => ({
       types: snapshot?.types.map((t) => t.name) ?? [],
@@ -489,6 +496,10 @@ export function App({ signInError }: { signInError?: string }) {
             onBack={canGoBack ? goBack : undefined}
             backLabel={cameFrom?.panel === "list" ? "Back to the list" : "Back to My markers"}
             onShare={() => setShareFor({ id: selected.id, source: "details" })}
+            onContact={() => {
+              track("contact_open", { marker_id: selected.id });
+              setContactId(selected.id);
+            }}
           >
             {roleOnSelected && (
               <MarkerActions
@@ -553,6 +564,7 @@ export function App({ signInError }: { signInError?: string }) {
               snapshot={snapshot}
               admin={me ? me.admin : Boolean(endedAdmin)}
               sessionEnded={!me}
+              myEmail={me?.email || undefined}
               map={map}
               onSaved={(result, id) => {
                 // Adding, not editing, offers to share.
@@ -586,6 +598,16 @@ export function App({ signInError }: { signInError?: string }) {
             source={shareFor.source}
             onClose={closeShare}
           />
+        )}
+        {contactMarker && (
+          <Suspense fallback={null}>
+            <ContactDialog
+              key={contactMarker.id}
+              marker={contactMarker}
+              username={me?.username}
+              onClose={closeContact}
+            />
+          </Suspense>
         )}
         {sharingView && (
           <ShareViewDialog

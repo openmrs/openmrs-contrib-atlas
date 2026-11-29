@@ -11,11 +11,15 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const CONFIRM_DAYS = 30;
 export const UNSUBSCRIBE_DAYS = 365;
+/** A contact confirmation is good for 10 minutes (specs/contact-relay). */
+export const CONTACT_MINUTES = 10;
 const MS_PER_DAY = 86_400_000;
 
 export type LinkPayload =
   | { purpose: "confirm"; marker: string; confirmedAt: string; username: string; expires: number }
-  | { purpose: "unsubscribe"; username: string; expires: number };
+  | { purpose: "unsubscribe"; username: string; expires: number }
+  /** Names a pending message held in memory; no address or text travels in the link. */
+  | { purpose: "contact"; pending: string; marker: string; expires: number };
 
 export type LinkCheck =
   | { ok: true; payload: LinkPayload }
@@ -26,6 +30,7 @@ export type LinkCheck =
 export interface LinkSigner {
   confirm(marker: string, confirmedAt: string, username: string, now: Date): string;
   unsubscribe(username: string, now: Date): string;
+  contact(pending: string, marker: string, now: Date): string;
   check(token: unknown, now: Date): LinkCheck;
 }
 
@@ -60,6 +65,15 @@ export function linkSigner(key: string): LinkSigner {
       });
     },
 
+    contact(pending, marker, now) {
+      return sign({
+        purpose: "contact",
+        pending,
+        marker,
+        expires: now.getTime() + CONTACT_MINUTES * 60_000,
+      });
+    },
+
     check(token, now) {
       const invalid = { ok: false, reason: "invalid" } as const;
       if (typeof token !== "string" || token.length > 2000) return invalid;
@@ -75,12 +89,14 @@ export function linkSigner(key: string): LinkSigner {
         return invalid;
       }
       const wellFormed =
-        typeof payload.username === "string" &&
         typeof payload.expires === "number" &&
-        (payload.purpose === "unsubscribe" ||
-          (payload.purpose === "confirm" &&
-            typeof payload.marker === "string" &&
-            typeof payload.confirmedAt === "string"));
+        (payload.purpose === "contact"
+          ? typeof payload.pending === "string" && typeof payload.marker === "string"
+          : typeof payload.username === "string" &&
+            (payload.purpose === "unsubscribe" ||
+              (payload.purpose === "confirm" &&
+                typeof payload.marker === "string" &&
+                typeof payload.confirmedAt === "string")));
       if (!wellFormed) return invalid;
       if (now.getTime() > payload.expires) return { ok: false, reason: "expired", payload };
       return { ok: true, payload };

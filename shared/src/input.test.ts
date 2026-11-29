@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalFields, checkLimits, checkMarkerRow } from "./input.ts";
+import { canonicalFields, checkLimits, checkMarkerRow, checkMessage } from "./input.ts";
 import { SEED_LOOKUPS } from "./seed.ts";
 import { parseLookups } from "./rows.ts";
 import { COLUMNS } from "./schema.ts";
@@ -71,5 +71,28 @@ describe("checkMarkerRow", () => {
       lookups,
     );
     expect(errors.map((e) => e.field).sort()).toEqual(["type", "url"]);
+  });
+});
+
+describe("checkMessage (specs/contact-relay)", () => {
+  const ok = { name: "Ana", message: "Hello, could we talk about your rollout?" };
+
+  it("accepts a valid message, with or without an email", () => {
+    expect(checkMessage(ok)).toEqual([]);
+    expect(checkMessage({ ...ok, email: "ana@example.org" })).toEqual([]);
+  });
+
+  it("Scenario: Message too long", () => {
+    expect(checkMessage({ ...ok, message: "x".repeat(2001) })).toEqual([
+      { field: "message", reason: "Your message must be 2,000 characters or fewer." },
+    ]);
+    expect(checkMessage({ ...ok, message: "x".repeat(2000) })).toEqual([]);
+  });
+
+  it("needs a name, a 10-character message and a real-looking email", () => {
+    const errors = checkMessage({ name: " ", message: "hi", email: "nope" });
+    expect(errors.map((e) => e.field)).toEqual(["name", "message", "email"]);
+    expect(checkMessage({ ...ok, name: "n".repeat(101) })[0]!.field).toBe("name");
+    expect(checkMessage({ ...ok, email: "" })[0]!.reason).toBe("Please give your email address.");
   });
 });

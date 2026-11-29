@@ -3,7 +3,7 @@ import { countryName } from "../lib/countries.ts";
 import { lastConfirmed } from "../lib/freshness.ts";
 import { linkify } from "../lib/linkify.ts";
 import type { PublicMarker } from "../lib/types.ts";
-import { ShareIcon } from "./Icons.tsx";
+import { MailIcon, ShareIcon } from "./Icons.tsx";
 import { useEscape } from "./useEscape.ts";
 
 const monthYear = new Intl.DateTimeFormat("en", {
@@ -31,6 +31,8 @@ interface Props {
   backLabel?: string;
   /** Opens the Share dialog; offered to everyone (specs/marker-sharing). */
   onShare?: () => void;
+  /** Opens the Contact form, for markers that accept messages (specs/contact-relay). */
+  onContact?: () => void;
   /** Controls for those allowed to change this marker. */
   children?: React.ReactNode;
 }
@@ -42,6 +44,7 @@ export function MarkerDetails({
   onBack,
   backLabel = "Back to My markers",
   onShare,
+  onContact,
   children,
 }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -123,11 +126,21 @@ export function MarkerDetails({
           )}
         </p>
       )}
-      {onShare && (
-        <button type="button" className="secondary share-button" onClick={onShare}>
-          <ShareIcon />
-          Share
-        </button>
+      {(onShare || (onContact && marker.contact)) && (
+        <div className="detail-buttons">
+          {onContact && marker.contact && (
+            <button type="button" className="secondary contact-button" onClick={onContact}>
+              <MailIcon />
+              Contact
+            </button>
+          )}
+          {onShare && (
+            <button type="button" className="secondary share-button" onClick={onShare}>
+              <ShareIcon />
+              Share
+            </button>
+          )}
+        </div>
       )}
       {children}
     </aside>

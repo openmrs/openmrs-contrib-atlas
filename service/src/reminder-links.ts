@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { MarkerEditor } from "./edits/index.ts";
-import type { LinkSigner } from "./links.ts";
+import type { LinkPayload, LinkSigner } from "./links.ts";
 import type { WriteQueue } from "./queue.ts";
 import { publishSafely } from "./publishing.ts";
 
@@ -30,9 +30,20 @@ export function createReminderLinks(deps: ReminderLinkDeps) {
   });
   links.use(bodyLimit({ maxSize: 4096, onError: (c) => c.json({ state: "invalid" }, 400) }));
 
-  async function tokenFrom(c: { req: { json: () => Promise<unknown> } }) {
+  type ReminderPayload = Exclude<LinkPayload, { purpose: "contact" }>;
+  type ReminderCheck =
+    | { ok: true; payload: ReminderPayload }
+    | { ok: false; reason: "expired"; payload: ReminderPayload }
+    | { ok: false; reason: "invalid" };
+
+  async function tokenFrom(c: { req: { json: () => Promise<unknown> } }): Promise<ReminderCheck> {
     const body = (await c.req.json().catch(() => null)) as { token?: unknown } | null;
-    return deps.signer.check(body?.token, deps.now());
+    const check = deps.signer.check(body?.token, deps.now());
+    // A contact link is for /api/contact only (specs/contact-relay).
+    if (check.ok || check.reason === "expired") {
+      if (check.payload.purpose === "contact") return { ok: false, reason: "invalid" } as const;
+    }
+    return check as ReminderCheck;
   }
 
   links.post("/view", async (c) => {

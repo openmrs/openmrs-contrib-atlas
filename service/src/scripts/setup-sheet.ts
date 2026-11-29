@@ -11,6 +11,7 @@
 import { auth, sheets as sheetsApi } from "@googleapis/sheets";
 import { COLUMNS, TABS, TEXT_COLUMNS, type Cell } from "@openmrs-atlas/shared";
 import { SAMPLE_MARKERS, SEED_LOOKUPS } from "@openmrs-atlas/shared/seed";
+import { headerPlan } from "./header-plan.ts";
 
 type Tab = keyof typeof TABS;
 
@@ -56,13 +57,39 @@ async function main() {
     tabs = await existingTabs();
   }
 
-  // Header rows, bold and frozen; text-only columns formatted as plain text.
+  // Header rows, bold and frozen; text-only columns formatted as plain text. A header is only
+  // ever extended: new columns are added after the ones a tab already has, and a tab whose
+  // columns are in another order is left alone, as rewriting it would mislabel its data.
+  const { data: current } = await client.spreadsheets.values.batchGet({
+    spreadsheetId,
+    ranges: Object.values(TABS).map((title) => `${title}!1:1`),
+  });
+  const headers = new Map<string, string[]>(
+    (current.valueRanges ?? []).map((r, i) => [
+      Object.values(TABS)[i]!,
+      (r.values?.[0] ?? []).map((c) => String(c).trim()),
+    ]),
+  );
   const format: object[] = [];
   const data: { range: string; values: Cell[][] }[] = [];
+  let mismatched = false;
   for (const [key, title] of Object.entries(TABS) as [Tab, string][]) {
     const sheetId = tabs.get(title)!;
     const columns = COLUMNS[key];
-    data.push({ range: `${title}!A1`, values: [[...columns]] });
+    const existing = (headers.get(title) ?? []).filter(Boolean);
+    const plan = headerPlan(existing, columns);
+    if (plan === "mismatch") {
+      mismatched = true;
+      console.error(
+        `${title}: columns are in a different order from the Atlas's; header left as is. ` +
+          `Add any missing columns by hand: ${columns.filter((c) => !existing.includes(c)).join(", ") || "none"}.`,
+      );
+      continue;
+    }
+    if (plan.length > 0) {
+      console.log(`${title}: adding ${plan.join(", ")}`);
+      data.push({ range: `${title}!A1`, values: [[...columns]] });
+    }
     format.push(
       {
         repeatCell: {
@@ -90,10 +117,12 @@ async function main() {
     });
   }
   await client.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: format } });
-  await client.spreadsheets.values.batchUpdate({
-    spreadsheetId,
-    requestBody: { valueInputOption: "RAW", data },
-  });
+  if (data.length > 0) {
+    await client.spreadsheets.values.batchUpdate({
+      spreadsheetId,
+      requestBody: { valueInputOption: "RAW", data },
+    });
+  }
 
   // Seed lookups (and optionally sample markers) only into empty tabs.
   const seeds: Partial<Record<Tab, Cell[][]>> = { ...SEED_LOOKUPS };
@@ -120,6 +149,7 @@ async function main() {
   }
 
   console.log(`tabs: ${[...(await existingTabs()).keys()].join(", ")}`);
+  if (mismatched) process.exitCode = 1;
 }
 
 main().catch((err: unknown) => {

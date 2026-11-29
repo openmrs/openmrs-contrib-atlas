@@ -6,6 +6,7 @@ import {
   canonicalFields,
   checkLimits,
   checkMarkerRow,
+  contactOn,
   isUsername,
   needsConfirming,
   normaliseUsername,
@@ -32,6 +33,7 @@ import {
   type EditStore,
   type MarkerResult,
   type Offer,
+  type Tabs,
 } from "./core.ts";
 import { EditorBase } from "./editor-base.ts";
 import { People } from "./people.ts";
@@ -174,12 +176,18 @@ export class MarkerEditor extends EditorBase {
       status: text(marker.cells.status),
       fields,
       problems: problems.find((p) => p.row === marker.row)?.reasons ?? [],
+      // Editors see contact details but not who else has rights (specs/marker-ownership).
       ...(can(role, "contact")
         ? {
             contact: {
               contact_name: text(priv?.cells.contact_name),
               contact_email: text(priv?.cells.contact_email),
+              contact: contactOn(marker.cells.contact) ? "yes" : "",
             },
+          }
+        : {}),
+      ...(can(role, "manage-editors")
+        ? {
             owner: priv?.owner ?? "",
             editors: priv?.editors ?? [],
             offer_to: this.openOffer(tabs, id)?.to,
@@ -203,9 +211,10 @@ export class MarkerEditor extends EditorBase {
     const id = randomUUID();
     const stamp = this.stamp();
     const fields = canonicalFields(cleanFields(body.fields ?? {}), tabs.lookups);
-    const contact = body.contact ?? {};
+    const { optIn, contact } = splitContact(tabs, body.contact);
     const cells: Record<string, Cell> = {
       ...fields,
+      ...(optIn === "yes" ? { contact: "yes" } : {}),
       id,
       created_at: stamp,
       updated_at: stamp,
@@ -216,6 +225,7 @@ export class MarkerEditor extends EditorBase {
       ...checkLimits({ ...fields, ...contact }, tabs.lookups),
       ...this.checkLogo(fields),
       ...checkMarkerRow(cells, tabs.lookups).errors,
+      ...needsAddress(optIn === "yes", text(contact.contact_email)),
     ];
     if (errors.length > 0) throw new ApiError(422, { error: "Please check the form.", errors });
 
@@ -271,11 +281,15 @@ export class MarkerEditor extends EditorBase {
     const changed = Object.fromEntries(
       Object.entries(fields).filter(([f, value]) => text(value) !== text(marker.cells[f])),
     );
+    const split = splitContact(tabs, body.contact);
     const contact = Object.fromEntries(
-      Object.entries(body.contact ?? {}).filter(
-        ([f, value]) => text(value) !== text(priv?.cells[f]),
-      ),
+      Object.entries(split.contact).filter(([f, value]) => text(value) !== text(priv?.cells[f])),
     );
+    const wasOn = contactOn(marker.cells.contact);
+    const optInChanged = split.optIn !== undefined && (split.optIn === "yes") !== wasOn;
+    if (optInChanged) changed.contact = split.optIn!;
+    const addressAfter =
+      "contact_email" in contact ? text(contact.contact_email) : text(priv?.cells.contact_email);
     const stamp = this.stamp();
     const status = body.status ?? text(marker.cells.status);
     const statusChanged = status !== text(marker.cells.status);
@@ -292,6 +306,7 @@ export class MarkerEditor extends EditorBase {
       ...checkLimits({ ...changed, ...contact }, tabs.lookups),
       ...this.checkLogo(changed),
       ...checkMarkerRow(merged, tabs.lookups).errors,
+      ...needsAddress(contactOn(merged.contact), addressAfter),
     ];
     if (errors.length > 0) throw new ApiError(422, { error: "Please check the form.", errors });
 
@@ -496,6 +511,25 @@ export class MarkerEditor extends EditorBase {
     return { ok: true, result };
   }
 
+  /**
+   * Where a marker's messages go (specs/contact-relay). The address never leaves the service:
+   * callers mail it and return nothing of it. Undefined for a marker that isn't on the map.
+   */
+  async contactFor(
+    id: string,
+  ): Promise<{ id: string; name: string; on: boolean; email: string } | undefined> {
+    const tabs = await this.tabs();
+    const marker = tabs.marker(id);
+    const status = text(marker?.cells.status);
+    if (!marker || (status !== "active" && status !== "closed")) return undefined;
+    return {
+      id,
+      name: text(marker.cells.name),
+      on: contactOn(marker.cells.contact),
+      email: text(tabs.privateOf(id)?.cells.contact_email),
+    };
+  }
+
   /** What an emailed link's page shows: public details only. */
   async viewForLink(id: string) {
     const tabs = await this.tabs();
@@ -509,4 +543,33 @@ export class MarkerEditor extends EditorBase {
       confirmed_at: toIsoDate(marker.cells.confirmed_at) ?? "",
     };
   }
+}
+
+/**
+ * Splits the form's contact group: the opt-in goes on the public marker row, the rest on the
+ * private row. Turning messages on needs the sheet's `contact` column (specs/contact-relay).
+ */
+function splitContact(
+  tabs: Tabs,
+  group: Record<string, Cell> | undefined,
+): { optIn?: "yes" | ""; contact: Record<string, Cell> } {
+  const { contact: raw, ...contact } = group ?? {};
+  if (raw === undefined) return { contact };
+  const value = text(raw).toLowerCase();
+  if (value !== "yes" && value !== "") {
+    throw new ApiError(400, { error: "That request is not valid." });
+  }
+  if (value === "yes" && !tabs.header.markers.includes("contact")) {
+    throw new ApiError(503, {
+      error: "Messages can't be turned on until the Atlas sheet has its contact column.",
+    });
+  }
+  return { optIn: value, contact };
+}
+
+/** Messages need somewhere to go. */
+function needsAddress(on: boolean, address: string) {
+  return on && !address
+    ? [{ field: "contact_email", reason: "A contact email is needed to receive messages." }]
+    : [];
 }

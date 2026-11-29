@@ -59,6 +59,7 @@ const EMPTY: Values = {
   notes: "",
   contact_name: "",
   contact_email: "",
+  contact: "",
   owner: "",
   status: "",
 };
@@ -158,6 +159,8 @@ interface Props {
   onSignIn: (fresh?: boolean) => void;
   /** The session ended with this form open. */
   sessionEnded: boolean;
+  /** The email on the signed-in person's OpenMRS ID, for "Use my email address". */
+  myEmail?: string;
 }
 
 export function MarkerForm({
@@ -171,6 +174,7 @@ export function MarkerForm({
   onClose,
   onSignIn,
   sessionEnded,
+  myEmail,
 }: Props) {
   const draftKey = markerId ?? "add";
   // A waiting draft is shown once loaded, never after the map's values (specs/marker-editing).
@@ -196,7 +200,8 @@ export function MarkerForm({
   const [logoError, setLogoError] = useState<string>();
 
   const role: Role | undefined = form?.role;
-  const canContact = !markerId || role === "owner" || role === "admin";
+  // Owners, editors and admins (specs/marker-ownership).
+  const canContact = !markerId || role !== undefined;
   // A marker that didn't load has no form to fill in, so no location to set.
   const ready = !markerId || Boolean(form);
   // Showing the map's details while the rest loads.
@@ -384,7 +389,11 @@ export function MarkerForm({
     setConflict(false);
     const fields = Object.fromEntries(FIELDS.map((f) => [f, values[f] ?? ""]));
     const contact = canContact
-      ? { contact_name: values.contact_name, contact_email: values.contact_email }
+      ? {
+          contact_name: values.contact_name,
+          contact_email: values.contact_email,
+          contact: values.contact,
+        }
       : undefined;
     const owner = (values.owner ?? "").trim();
     const ownerChanged = admin && owner !== initial.owner;
@@ -772,6 +781,28 @@ export function MarkerForm({
                   <p className="hint">Contact details are private and are never published.</p>
                   {textField("contact_name")}
                   {textField("contact_email", { type: "email" })}
+                  {myEmail && values.contact_email !== myEmail && (
+                    <button
+                      type="button"
+                      className="link use-my-email"
+                      onClick={() => set("contact_email", myEmail)}
+                    >
+                      Use my email address
+                    </button>
+                  )}
+                  <label className="checkbox">
+                    <input
+                      type="checkbox"
+                      checked={values.contact === "yes"}
+                      onChange={(e) => set("contact", e.target.checked ? "yes" : "")}
+                    />
+                    Accept messages through the Atlas
+                  </label>
+                  <p className="hint">
+                    People can write to this site from its details on the map. Messages go to the
+                    contact email, which is never shown to them; you see their address only when
+                    they write.
+                  </p>
                 </fieldset>
               )}
 

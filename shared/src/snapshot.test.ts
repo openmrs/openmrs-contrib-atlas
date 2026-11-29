@@ -153,3 +153,38 @@ describe("download formats", () => {
     }
   });
 });
+
+describe("contact (specs/contact-relay)", () => {
+  it("Scenario: Contact on in the snapshot", () => {
+    const snapshot = snapshotOf(
+      markerRow({ id: ids(1), contact: "yes" }),
+      markerRow({ id: ids(2) }),
+    );
+    expect(snapshot.markers[0]!.contact).toBe(true);
+    expect("contact" in snapshot.markers[1]!).toBe(false);
+    expect(toGeoJson(snapshot).features[0]!.properties.contact).toBe(true);
+  });
+
+  it("reads a ticked checkbox or YES as on, and anything else as off", () => {
+    const snapshot = snapshotOf(
+      markerRow({ id: ids(1), contact: true }),
+      markerRow({ id: ids(2), contact: "YES" }),
+      markerRow({ id: ids(3), contact: "no" }),
+    );
+    expect(snapshot.markers.map((m) => m.contact)).toEqual([true, true, undefined]);
+  });
+
+  it("keeps contact out of the CSV", () => {
+    const csv = toCsv(snapshotOf(markerRow({ id: ids(1), contact: "yes" })));
+    expect(csv).not.toContain("contact");
+  });
+
+  it("Scenario: Sheet without the contact column", () => {
+    const values = markerValues(markerRow({ id: ids(1) }));
+    const at = values[0]!.indexOf("contact");
+    const without = values.map((row) => row.filter((_, i) => i !== at));
+    const { markers, problems } = validateMarkers(without, lookups);
+    expect(problems).toEqual([]);
+    expect(markers[0]!.contact).toBeUndefined();
+  });
+});

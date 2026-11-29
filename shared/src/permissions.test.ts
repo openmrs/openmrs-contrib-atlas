@@ -8,7 +8,7 @@ describe("Role permissions", () => {
     ["edit", ["editor", "owner", "admin"]],
     ["confirm", ["editor", "owner", "admin"]],
     ["delete", ["owner", "admin"]],
-    ["contact", ["owner", "admin"]],
+    ["contact", ["editor", "owner", "admin"]],
     ["manage-editors", ["owner", "admin"]],
     ["transfer", ["owner", "admin"]],
     ["set-owner", ["admin"]],

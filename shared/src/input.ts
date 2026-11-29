@@ -1,5 +1,5 @@
 import { canonical, OTHER_MAX_LENGTH, spellings } from "./lookups.ts";
-import { COLUMNS, type Cell, type Lookups, type Marker } from "./schema.ts";
+import { COLUMNS, MESSAGE_LIMITS, type Cell, type Lookups, type Marker } from "./schema.ts";
 import { validateMarkers } from "./validate.ts";
 
 /**
@@ -21,7 +21,11 @@ export const EDITABLE_FIELDS = [
 ] as const;
 export type EditableField = (typeof EDITABLE_FIELDS)[number];
 
-export const CONTACT_FIELDS = ["contact_name", "contact_email"] as const;
+/**
+ * The edit form's contact group, sent together because they share the `contact` permission.
+ * `contact` ("yes" or blank) is saved on the public marker row; the others on its private row.
+ */
+export const CONTACT_FIELDS = ["contact_name", "contact_email", "contact"] as const;
 export type ContactField = (typeof CONTACT_FIELDS)[number];
 
 const MAX_LENGTH: Record<string, number> = {
@@ -81,7 +85,7 @@ export function checkLimits(changed: Record<string, Cell>, lookups?: Lookups): F
     }
   }
   const email = String(changed.contact_email ?? "").trim();
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (email && !isEmail(email)) {
     errors.push({ field: "contact_email", reason: "contact_email must be an email address" });
   }
   return errors;
@@ -104,4 +108,41 @@ export function checkMarkerRow(
 function fieldOf(reason: string): string {
   const unknown = /^unknown (\w+):/.exec(reason);
   return unknown ? unknown[1]! : (reason.split(" ")[0] ?? "");
+}
+
+/** Looks like an email address. Delivery is what proves it. */
+export function isEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+/**
+ * The rules for a contact message, with the texts the form shows. `email` is checked only when
+ * given: signed-in senders use the email on their OpenMRS ID.
+ */
+export function checkMessage(input: {
+  name: string;
+  message: string;
+  email?: string;
+}): FieldError[] {
+  const errors: FieldError[] = [];
+  const name = input.name.trim();
+  const message = input.message.trim();
+  if (name.length < MESSAGE_LIMITS.name.min) {
+    errors.push({ field: "name", reason: "Please give your name." });
+  } else if (name.length > MESSAGE_LIMITS.name.max) {
+    errors.push({ field: "name", reason: "Your name must be 100 characters or fewer." });
+  }
+  if (message.length < MESSAGE_LIMITS.message.min) {
+    errors.push({ field: "message", reason: "Your message must be at least 10 characters." });
+  } else if (message.length > MESSAGE_LIMITS.message.max) {
+    errors.push({ field: "message", reason: "Your message must be 2,000 characters or fewer." });
+  }
+  if (input.email !== undefined) {
+    const email = input.email.trim();
+    if (!email) errors.push({ field: "email", reason: "Please give your email address." });
+    else if (email.length > MESSAGE_LIMITS.email.max || !isEmail(email)) {
+      errors.push({ field: "email", reason: "That doesn't look like an email address." });
+    }
+  }
+  return errors;
 }

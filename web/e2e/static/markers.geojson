@@ -42,7 +42,8 @@
         "distribution": "KenyaEMR",
         "openmrs_version": "2.4",
         "confirmed_at": "2025-09-01T00:00:00.000Z",
-        "status": "active"
+        "status": "active",
+        "contact": true
       }
     },
     {

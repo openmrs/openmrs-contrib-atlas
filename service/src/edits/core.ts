@@ -4,6 +4,7 @@
  */
 import {
   COLUMNS,
+  requiredColumns,
   CONTACT_FIELDS,
   EDITABLE_FIELDS,
   TABS,
@@ -168,7 +169,7 @@ export class Tabs {
       pending: (values.pending[0] ?? []).map(text),
       claims: (values.claims[0] ?? []).map(text),
     } as unknown as Record<Tab, string[]>;
-    this.markers = toRawRows(values.markers, COLUMNS.markers, "markers");
+    this.markers = toRawRows(values.markers, requiredColumns("markers"), "markers");
     this.privates = toRawRows(values.private, COLUMNS.private, "private").map((raw) => ({
       ...raw,
       owner: text(raw.cells.owner),

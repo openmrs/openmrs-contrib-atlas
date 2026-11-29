@@ -6,12 +6,10 @@ Work not yet proposed as an OpenSpec change. When an item is picked up, it becom
 
 ## Phase 3 · Grow (from the design spec)
 
-- **Contact relay form (C7, Should).** Opt-in per marker: visitors write through a form relayed to
-  the site contact, whose address is never shown. Off by default, including for migrated markers.
 - **Posts to OpenMRS Talk (X4, Could).** New sites posted automatically.
 
 Already built from this phase: headline stats (M9), the RSS feed (X3, filtered like the map from
-Atlas 4.2) and nightly world images (X2, Atlas 4.2).
+Atlas 4.2), nightly world images (X2, Atlas 4.2) and the contact relay (C7, `add-contact-relay`).
 
 ## Phase 4 · As demand shows (from the design spec)
 

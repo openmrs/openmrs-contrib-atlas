@@ -320,6 +320,13 @@ describe('Emailed "still current" link', () => {
     expect(bucket.writes).toBe(0);
   });
 
+  it("refuses a contact link, which is for /api/contact only", async () => {
+    const token = signer.contact("p1", ID, NOW);
+    expect((await call(undefined, "POST", "/api/reminder/view", { token })).status).toBe(400);
+    expect((await call(undefined, "POST", "/api/reminder/confirm", { token })).status).toBe(400);
+    expect(sheet.marker("confirmed_at")).toBe(OLD);
+  });
+
   it("Scenario: Confirm from email", async () => {
     const res = await call(undefined, "POST", "/api/reminder/confirm", { token: confirmToken() });
     expect(res.status).toBe(200);

@@ -53,3 +53,12 @@ export function ShareIcon() {
     </svg>
   );
 }
+
+export function MailIcon() {
+  return (
+    <svg {...icon}>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3.5 6.5l8.5 6.5 8.5-6.5" />
+    </svg>
+  );
+}

@@ -549,9 +549,15 @@ describe("Marker roles and permissions", () => {
     const res = await call("asmith", "GET", `/markers/${ID}`);
     const raw = await res.text();
     expect(res.status).toBe(200);
-    for (const secret of [SECRET_EMAIL, "J Doe", "jdoe", '"owner"', '"editors"', '"contact"']) {
+    for (const secret of ["jdoe", '"owner"', '"editors"']) {
       expect(raw).not.toContain(secret);
     }
+    // Editors see contact details and the opt-in (specs/marker-ownership, specs/contact-relay).
+    expect(JSON.parse(raw).contact).toEqual({
+      contact_name: "J Doe",
+      contact_email: SECRET_EMAIL,
+      contact: "",
+    });
   });
 
   it("gives the owner the private fields", async () => {
@@ -564,10 +570,10 @@ describe("Marker roles and permissions", () => {
     });
   });
 
-  it("refuses contact details from an editor", async () => {
+  it("takes contact details from an editor", async () => {
     const contact = { contact_email: "x@example.org" };
-    expect((await edit("asmith", { contact })).status).toBe(403);
-    expect(sheet.priv("contact_email")).toBe(SECRET_EMAIL);
+    expect((await edit("asmith", { contact })).status).toBe(200);
+    expect(sheet.priv("contact_email")).toBe("x@example.org");
   });
 
   it("Scenario: Admin assigns an orphan", async () => {
@@ -1084,5 +1090,58 @@ describe("Weighty actions need a recent sign-in", () => {
     });
     expect(res.status).toBe(401);
     expect(await res.json()).toEqual(signInAgain);
+  });
+});
+
+describe("Turning messages on (specs/marker-editing, specs/contact-relay)", () => {
+  it("Scenario: Turning messages on", async () => {
+    const res = await edit("asmith", { contact: { contact: "yes" } });
+    expect(res.status).toBe(200);
+    expect(sheet.marker("contact")).toBe("yes");
+    expect(((await res.json()) as { marker: { contact?: boolean } }).marker.contact).toBe(true);
+    expect(sheet.lastChange().fields).toContain("contact");
+  });
+
+  it("Scenario: Messages on without an address", async () => {
+    const res = await edit("jdoe", { contact: { contact: "yes", contact_email: "" } });
+    expect(res.status).toBe(422);
+    expect(((await res.json()) as { errors: unknown[] }).errors).toContainEqual({
+      field: "contact_email",
+      reason: "A contact email is needed to receive messages.",
+    });
+    expect(sheet.marker("contact")).toBe("");
+    expect(sheet.priv("contact_email")).toBe(SECRET_EMAIL);
+  });
+
+  it("Scenario: Turning messages off", async () => {
+    sheet.setMarker("contact", "yes");
+    const res = await edit("jdoe", { contact: { contact: "" } });
+    expect(res.status).toBe(200);
+    expect(sheet.marker("contact")).toBe("");
+    expect(sheet.priv("contact_email")).toBe(SECRET_EMAIL);
+    expect(
+      ((await res.json()) as { marker: { contact?: boolean } }).marker.contact,
+    ).toBeUndefined();
+  });
+
+  it("refuses to turn messages on in a sheet without the contact column", async () => {
+    const at = sheet.tabs.markers![0]!.indexOf("contact");
+    sheet.tabs.markers = sheet.tabs.markers!.map((row) => row.filter((_, i) => i !== at));
+    const res = await edit("jdoe", { contact: { contact: "yes" } });
+    expect(res.status).toBe(503);
+    expect((await edit("jdoe", { fields: { notes: "still editable" } })).status).toBe(200);
+  });
+
+  it("refuses an opt-in that is neither yes nor blank", async () => {
+    expect((await edit("jdoe", { contact: { contact: "maybe" } })).status).toBe(400);
+  });
+
+  it("can add a marker with messages on", async () => {
+    const res = await call("jdoe", "POST", "/markers", {
+      fields: { name: "New", latitude: 1, longitude: 2, type: "Clinical" },
+      contact: { contact: "yes", contact_email: "new@example.org" },
+    });
+    expect(res.status).toBe(201);
+    expect(sheet.marker("contact", 2)).toBe("yes");
   });
 });

@@ -14,9 +14,11 @@ const E2E_KEYCLOAK = "https://id.e2e.invalid/realms/openmrs";
 const PAGE_HEADERS = { ...COMMON_HEADERS, ...pageHeaders("index.html", E2E_KEYCLOAK) };
 const REMINDER_HEADERS = { ...COMMON_HEADERS, ...pageHeaders("reminder.html", E2E_KEYCLOAK) };
 const EMBED_HEADERS = { ...COMMON_HEADERS, ...pageHeaders("embed.html", E2E_KEYCLOAK) };
+const MESSAGE_HEADERS = { ...COMMON_HEADERS, ...pageHeaders("message.html", E2E_KEYCLOAK) };
 const isPage = (path: string) => path === "/" || path === "/index.html";
 const isReminder = (path: string) => path === "/reminder" || path === "/reminder.html";
 const isEmbed = (path: string) => path === "/embed" || path === "/embed.html";
+const isMessage = (path: string) => path === "/message" || path === "/message.html";
 
 /**
  * Serves /e2e/* from e2e/static, fixes the clock, and applies the site's security headers, for
@@ -60,7 +62,10 @@ export async function preparePage(page: Page): Promise<void> {
   await page.route(
     (url) =>
       url.origin === "http://localhost:4173" &&
-      (isPage(url.pathname) || isReminder(url.pathname) || isEmbed(url.pathname)),
+      (isPage(url.pathname) ||
+        isReminder(url.pathname) ||
+        isEmbed(url.pathname) ||
+        isMessage(url.pathname)),
     async (route) => {
       const response = await route.fetch();
       const path = new URL(route.request().url()).pathname;
@@ -68,7 +73,13 @@ export async function preparePage(page: Page): Promise<void> {
         response,
         headers: {
           ...response.headers(),
-          ...(isReminder(path) ? REMINDER_HEADERS : isEmbed(path) ? EMBED_HEADERS : PAGE_HEADERS),
+          ...(isReminder(path)
+            ? REMINDER_HEADERS
+            : isEmbed(path)
+              ? EMBED_HEADERS
+              : isMessage(path)
+                ? MESSAGE_HEADERS
+                : PAGE_HEADERS),
         },
       });
     },

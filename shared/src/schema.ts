@@ -11,6 +11,7 @@ export const TABS = {
   claims: "claims",
   reminders: "reminders",
   unsubscribed: "unsubscribed",
+  messages: "messages",
   types: "types",
   distributions: "distributions",
   versions: "versions",
@@ -35,6 +36,7 @@ export const COLUMNS = {
     "updated_at",
     "confirmed_at",
     "status",
+    "contact",
   ],
   private: ["id", "owner", "editors", "contact_name", "contact_email"],
   changes: ["timestamp", "user", "marker_id", "action", "fields"],
@@ -52,11 +54,44 @@ export const COLUMNS = {
   ],
   reminders: ["marker_id", "stage", "confirmed_at", "username", "sent_at", "result"],
   unsubscribed: ["username", "unsubscribed_at"],
+  messages: ["marker_id", "sent_at", "username", "result"],
   types: ["name", "colour", "sort"],
   distributions: ["name", "url"],
   versions: ["version", "release_date"],
   problems: ["marker_id", "row", "reasons"],
 } as const satisfies Record<keyof typeof TABS, readonly string[]>;
+
+/**
+ * Columns a tab can be read without. A sheet set up before `contact` existed reads as contact off
+ * for every marker (specs/contact-relay); writing it needs the column.
+ */
+export const OPTIONAL_COLUMNS = new Set<string>(["contact"]);
+
+/** The columns a tab must have to be read. */
+export function requiredColumns(tab: keyof typeof TABS): readonly string[] {
+  return COLUMNS[tab].filter((c) => !OPTIONAL_COLUMNS.has(c));
+}
+
+/** Limits on a message sent through a marker's Contact form (specs/contact-relay). */
+export const MESSAGE_LIMITS = {
+  name: { min: 1, max: 100 },
+  message: { min: 10, max: 2000 },
+  email: { max: 320 },
+} as const;
+
+/** What a relayed message came to (specs/contact-relay). */
+export const MESSAGE_RESULTS = ["sent", "withheld", "failed", "trapped", "limited"] as const;
+export type MessageResult = (typeof MESSAGE_RESULTS)[number];
+
+/** A `contact` cell that turns messages on: "yes" in any case, or a ticked checkbox. */
+export function contactOn(cell: Cell): boolean {
+  return (
+    cell === true ||
+    String(cell ?? "")
+      .trim()
+      .toLowerCase() === "yes"
+  );
+}
 
 /** Columns whose cells must be plain text in the sheet, so "1.10" is not turned into 1.1. */
 export const TEXT_COLUMNS = new Set<string>([
@@ -109,6 +144,8 @@ export interface Marker {
   updated_at?: string;
   confirmed_at?: string;
   status: MarkerStatus;
+  /** Accepts messages through the Atlas (specs/contact-relay). Omitted means no. */
+  contact?: true;
 }
 
 export interface PrivateRow {

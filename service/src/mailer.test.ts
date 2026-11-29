@@ -43,6 +43,22 @@ describe("One sender", () => {
     expect(message).not.toHaveProperty("headers");
   });
 
+  it("Scenario: Relayed message, with Reply-To and no address in the log", async () => {
+    const logs: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((line: string) => logs.push(line));
+    const { requests, fetchFn } = mandrill(() => Response.json([{ status: "sent" }]));
+    const mailer = mandrillMailer({ apiKey: "key", from }, fetchFn);
+    const relayed = { ...EMAIL, kind: "contact-message" as const, replyTo: "ana@example.org" };
+    expect(await mailer.send(relayed)).toEqual({ status: "sent" });
+    const message = requests[0]!.body.message as Record<string, unknown>;
+    expect(message).toMatchObject({
+      from_email: "atlas-noreply@openmrs.org",
+      headers: { "Reply-To": "ana@example.org" },
+      tags: ["atlas-contact-message"],
+    });
+    expect(logs.join("\n")).not.toContain("ana@example.org");
+  });
+
   it("counts queued as sent and reports rejections with Mandrill's reason", async () => {
     const queued = mandrill(() => Response.json([{ status: "queued" }]));
     expect(await mandrillMailer({ apiKey: "k", from }, queued.fetchFn).send(EMAIL)).toEqual({

@@ -26,7 +26,14 @@ export const PUBLIC_FIELDS = [
   "updated_at",
   "confirmed_at",
   "status",
+  "contact",
 ] as const;
+
+/**
+ * The CSV's columns: every public field but `contact`, so the download has no contact column of
+ * any kind (specs/map-export).
+ */
+export const CSV_FIELDS = PUBLIC_FIELDS.filter((f) => f !== "contact");
 
 export type PublicMarker = Marker & {
   /** ISO 3166-1 alpha-2, derived from the coordinates; omitted at sea. */
@@ -80,9 +87,9 @@ export function toGeoJson(snapshot: AtlasSnapshot) {
 }
 
 export function toCsv(snapshot: AtlasSnapshot): string {
-  const lines = [PUBLIC_FIELDS.join(",")];
+  const lines = [CSV_FIELDS.join(",")];
   for (const marker of snapshot.markers) {
-    lines.push(PUBLIC_FIELDS.map((field) => csvCell(marker[field])).join(","));
+    lines.push(CSV_FIELDS.map((field) => csvCell(marker[field])).join(","));
   }
   return lines.join("\r\n") + "\r\n";
 }

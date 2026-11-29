@@ -42,7 +42,7 @@ The service serves the map site and the published files itself, on the site's ow
 
 | Path                                                         | What                                     | Cache-Control                                |
 | ------------------------------------------------------------ | ---------------------------------------- | -------------------------------------------- |
-| `/`, `/reminder`                                             | The map and reminder pages (`WEB_DIR`)   | `no-cache`, with the Content-Security-Policy |
+| `/`, `/reminder`, `/message`                                 | The map, reminder and message pages      | `no-cache`, with the Content-Security-Policy |
 | `/assets/*`                                                  | Vite's hashed bundles                    | `public, max-age=31536000, immutable`        |
 | Other site files (icons, badges)                             |                                          | `public, max-age=3600`                       |
 | `/data/atlas.json`, `markers.csv`, `markers.geojson`, `/rss` | Published files (`DATA_DIR`)             | `public, max-age=300`                        |
@@ -129,6 +129,27 @@ emails. Each takes `{"token": "..."}`, a signed link token from the URL fragment
 | `POST /api/reminder/view`        | What the page shows. Changes nothing.                                 |
 | `POST /api/reminder/confirm`     | "Still current": works once, for 30 days, while `confirmed_at` holds. |
 | `POST /api/reminder/unsubscribe` | Adds the link's OpenMRS ID to `unsubscribed`.                         |
+
+### Contact endpoints
+
+The contact relay (specs/contact-relay) lets anyone write to a marker whose `contact` column is
+`yes` and which has a contact email. These routes are mounted ahead of the sign-in check, share
+the reminders' mailer and `LINK_SIGNING_KEY`, and answer `503` without them. No response or log
+ever holds the marker's contact email or the sender's address.
+
+| Method and path          | What it does                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/contact/<id>` | `{name, message, email?, website?}`. Signed in, relays the message at once with Reply-To set to the email on their OpenMRS ID. Otherwise emails `email` a link to `/message#<token>`, good for 10 minutes. A filled-in `website` (a hidden honeypot) is answered as if sent, and nothing is. A token that doesn't verify is `401`, never an anonymous send. |
+| `POST /api/contact/view` | `{token}`: the waiting message, for the `/message` page. Sends nothing.                                                                                                                                                                                                                                                                                     |
+| `POST /api/contact/send` | `{token}`: relays the waiting message, once.                                                                                                                                                                                                                                                                                                                |
+
+Waiting messages are held in memory only, so a restart drops them (their links then say they
+expired). Limits, also in memory: 10 messages a day per signed-in person, 3 confirmation emails a
+day per address (so 3 messages), 20 messages a day per marker, and 100 confirmation emails an hour
+in all. Each send, trap or marker-limit refusal adds a row to the `messages` tab: `marker_id`,
+`sent_at`, `username` (blank for a confirmed address) and `result` (`sent`, `withheld`,
+`failed`, `trapped` or `limited`), with no address, name or message. The emails are the
+`contact-confirm` and `contact-message` kinds; staging's allowlist applies to both.
 
 Saved changes publish straight away unless nothing public changed. All sheet writes and publishes
 run one at a time through a queue in memory, so each environment must run **one container**.

@@ -31,7 +31,8 @@ export type Action =
   | "set-status";
 
 const ALLOWED: Record<Role, readonly Action[]> = {
-  editor: ["edit", "confirm"],
+  // Editors may see and change contact details and turn messages on (specs/contact-relay).
+  editor: ["edit", "confirm", "contact"],
   owner: ["edit", "confirm", "delete", "close", "contact", "manage-editors", "transfer"],
   admin: [
     "edit",

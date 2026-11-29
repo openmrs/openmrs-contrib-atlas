@@ -12,7 +12,9 @@ export type EmailKind =
   | "claim-decision"
   | "transfer-offer"
   | "transfer-accepted"
-  | "transfer-declined";
+  | "transfer-declined"
+  | "contact-confirm"
+  | "contact-message";
 
 export interface Email {
   to: string;
@@ -22,6 +24,8 @@ export interface Email {
   kind: EmailKind;
   /** Marker ids the email is about, for logs. */
   markers: string[];
+  /** Where replies go instead of the no-reply sender: a relayed message's sender (specs/contact-relay). */
+  replyTo?: string;
 }
 
 export type SendResult =
@@ -122,6 +126,7 @@ export function mandrillMailer(config: MandrillConfig, fetchFn: typeof fetch = f
               view_content_link: false,
               preserve_recipients: false,
               tags: [`atlas-${email.kind}`],
+              ...(email.replyTo ? { headers: { "Reply-To": email.replyTo } } : {}),
             },
           }),
         });

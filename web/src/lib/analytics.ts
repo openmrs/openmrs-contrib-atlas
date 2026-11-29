@@ -29,7 +29,16 @@ export function initAnalytics(gaId = config.gaId): void {
 }
 
 export type AtlasEvent =
-  "search" | "filter_change" | "marker_open" | "list_open" | "download" | "share" | "claim";
+  | "search"
+  | "filter_change"
+  | "marker_open"
+  | "list_open"
+  | "download"
+  | "share"
+  | "claim"
+  // The Contact form, with the marker's id and nothing from the message (specs/map-view).
+  | "contact_open"
+  | "contact_sent";
 
 export function track(event: AtlasEvent, params: Record<string, string | number> = {}): void {
   window.gtag?.("event", event, params);

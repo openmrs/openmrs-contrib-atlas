@@ -656,6 +656,20 @@ button.link {
   padding: 2px 0;
 }
 /* The marker form's fields, in one fieldset so they lock together while loading or saving. */
+/* "Accept messages through the Atlas": the box beside its words, not above them. */
+.marker-form label.checkbox {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.marker-form label.checkbox input {
+  width: auto;
+  padding: 0;
+}
+.marker-form .use-my-email {
+  align-self: flex-start;
+  font-size: 14px;
+}
 .marker-form fieldset.form-body {
   border: 0;
   border-radius: 0;
@@ -736,11 +750,17 @@ a.button {
 .notice .share-prompt {
   white-space: nowrap;
 }
-.details .share-button {
+.details .detail-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.details .share-button,
+.details .contact-button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin: 8px 0;
 }
 /* Claims (specs/marker-claims) */
 .details .claim {
@@ -815,6 +835,44 @@ a.button {
 .share-dialog h3 {
   font-size: 15px;
   margin: 16px 0 4px;
+}
+/* The Contact form (specs/contact-relay). */
+.contact-dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.contact-dialog label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+.contact-dialog input,
+.contact-dialog textarea {
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font: inherit;
+}
+.contact-dialog textarea {
+  resize: vertical;
+}
+.contact-dialog .count {
+  align-self: flex-end;
+}
+.contact-dialog p {
+  margin: 0 0 8px;
+}
+/* For bots only: off-screen rather than display: none, which some of them skip. */
+.contact-dialog .honeypot {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
 }
 .share-card {
   display: block;

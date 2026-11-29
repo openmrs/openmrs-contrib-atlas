@@ -1,8 +1,9 @@
 import { canonical, spellings } from "./lookups.ts";
 import { text, toRawRows, type RawRow } from "./rows.ts";
 import {
-  COLUMNS,
   MARKER_STATUSES,
+  contactOn,
+  requiredColumns,
   type Cell,
   type Lookups,
   type Marker,
@@ -20,7 +21,7 @@ const DATE_FIELDS = ["created_at", "updated_at", "confirmed_at"] as const;
 
 /** Validates the markers tab against the lookups. See openspec specs/marker-data. */
 export function validateMarkers(values: Cell[][], lookups: Lookups): ValidationResult {
-  const rows = toRawRows(values, COLUMNS.markers, "markers");
+  const rows = toRawRows(values, requiredColumns("markers"), "markers");
   const types = new Set(lookups.types.map((t) => t.name));
   // Any distribution or version is valid: one not on its list is an Other value (lookups.ts).
   const distributions = spellings(lookups.distributions.map((d) => d.name));
@@ -116,6 +117,7 @@ function checkRow({ cells }: RawRow, allowed: Allowed): { marker?: Marker; reaso
       notes: field("notes") || undefined,
       ...dates,
       status: status as MarkerStatus,
+      ...(contactOn(cells.contact) ? { contact: true as const } : {}),
     },
   };
 }

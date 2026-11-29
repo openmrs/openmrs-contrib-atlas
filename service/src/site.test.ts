@@ -43,6 +43,7 @@ beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "atlas-site-"));
   await put("web/index.html", "<!doctype html><title>Atlas</title>");
   await put("web/reminder.html", "<!doctype html><title>Reminder</title>");
+  await put("web/message.html", "<!doctype html><title>Message</title>");
   await put("web/world.html", "<!doctype html><title>World</title>");
   await put("web/embed.html", "<!doctype html><title>Embed</title>");
   await put("web/assets/main-abc123.js", "console.log('atlas');".repeat(100));
@@ -169,6 +170,14 @@ describe("the map site", () => {
         "frame-ancestors 'self'",
       );
     }
+  });
+
+  it("serves the contact confirmation page at /message, with no referrer (specs/contact-relay)", async () => {
+    const res = await get("/message");
+    expect(res.status).toBe(200);
+    expect(await res.text()).toContain("<title>Message</title>");
+    expect(res.headers.get("Referrer-Policy")).toBe("no-referrer");
+    expect(res.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'self'");
   });
 
   it("redirects .html addresses to clean ones, keeping the query", async () => {

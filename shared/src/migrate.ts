@@ -146,6 +146,8 @@ export function migrateAtlas2(
       updated_at: changed,
       confirmed_at: changed,
       status: "active",
+      // Contact is opt-in, even for 2.0 markers that had a contact email (specs/contact-relay).
+      contact: "",
     });
 
     const { owner, editors } = ownership(m, authByMarker.get(m.id) ?? []);

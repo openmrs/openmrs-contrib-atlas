@@ -60,6 +60,7 @@ export class FakeSheet implements SheetStore, EditStore {
       changes: [[...COLUMNS.changes]],
       reminders: [[...COLUMNS.reminders]],
       unsubscribed: [[...COLUMNS.unsubscribed]],
+      messages: [[...COLUMNS.messages]],
     };
   }
   async read(): Promise<SheetValues> {

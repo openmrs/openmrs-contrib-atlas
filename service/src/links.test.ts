@@ -64,3 +64,21 @@ describe("signed reminder links", () => {
     expect(() => linkSigner("short")).toThrow();
   });
 });
+
+describe("contact links (specs/contact-relay)", () => {
+  const minutes = (n: number) => new Date(NOW.getTime() + n * 60_000);
+
+  it("round-trips a contact link, good for 10 minutes", () => {
+    const token = signer.contact("p1", "m1", NOW);
+    expect(signer.check(token, minutes(9))).toEqual({
+      ok: true,
+      payload: { purpose: "contact", pending: "p1", marker: "m1", expires: minutes(10).getTime() },
+    });
+    expect(signer.check(token, minutes(11))).toMatchObject({ ok: false, reason: "expired" });
+  });
+
+  it("refuses a contact link signed with another key", () => {
+    const other = linkSigner("x".repeat(43)).contact("p1", "m1", NOW);
+    expect(signer.check(other, NOW)).toEqual({ ok: false, reason: "invalid" });
+  });
+});

@@ -150,7 +150,8 @@ export const COMMON_HEADERS = {
  * draws the world images, uses the map page's policy (specs/map-export). So does the embed page,
  * which other sites may frame: it has no sign-in and no actions (specs/map-embed).
  */
-export type SitePage = "index.html" | "reminder.html" | "world.html" | "embed.html";
+export type SitePage =
+  "index.html" | "reminder.html" | "message.html" | "world.html" | "embed.html";
 
 export function pageHeaders(page: SitePage, keycloakIssuer?: string): Record<string, string> {
   return {
@@ -158,8 +159,12 @@ export function pageHeaders(page: SitePage, keycloakIssuer?: string): Record<str
     "Content-Security-Policy": contentSecurityPolicy(keycloakIssuer, {
       framedBy: page === "embed.html" ? "*" : "'self'",
     }),
-    // Reminder links carry a token in the address: never send it anywhere (specs/reminder-emails).
-    "Referrer-Policy": page === "reminder.html" ? "no-referrer" : "strict-origin-when-cross-origin",
+    // Reminder and contact links carry a token in the address: never send it anywhere
+    // (specs/reminder-emails, specs/contact-relay).
+    "Referrer-Policy":
+      page === "reminder.html" || page === "message.html"
+        ? "no-referrer"
+        : "strict-origin-when-cross-origin",
   };
 }
 
@@ -270,6 +275,7 @@ export function mountSite(app: Hono, config: SiteConfig): void {
   const pages: Record<string, Record<string, string>> = {
     "index.html": pageHeaders("index.html", config.keycloakIssuer),
     "reminder.html": pageHeaders("reminder.html", config.keycloakIssuer),
+    "message.html": pageHeaders("message.html", config.keycloakIssuer),
     "world.html": pageHeaders("world.html", config.keycloakIssuer),
     "embed.html": pageHeaders("embed.html", config.keycloakIssuer),
   };

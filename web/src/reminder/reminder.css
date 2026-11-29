@@ -115,3 +115,12 @@ button {
   width: 28px;
   height: 28px;
 }
+
+/* The message waiting to be sent, on the contact confirmation page (specs/contact-relay). */
+.message-preview {
+  margin: 8px 0 12px;
+  padding: 8px 12px;
+  border-left: 3px solid #d9dee4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

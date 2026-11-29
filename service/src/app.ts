@@ -11,6 +11,7 @@ import type { CardStore } from "./cards/refresh.ts";
 import { publish, type SheetStore, type SnapshotStore } from "./publish.ts";
 import { WriteQueue } from "./queue.ts";
 import { createPermalinks } from "./permalinks.ts";
+import { createContact } from "./contact.ts";
 import { createReminderLinks } from "./reminder-links.ts";
 import { runReminders } from "./reminders.ts";
 import { mountSite, useSiteHeaders, type SiteConfig } from "./site.ts";
@@ -207,6 +208,25 @@ export function createApp(input: AppDeps) {
           now,
         }),
       );
+    }
+    // The contact relay takes visitors too, so it is also mounted before the sign-in check. It
+    // shares the reminders' mailer and link signer (specs/contact-relay).
+    if (deps.reminders) {
+      app.route(
+        "/api/contact",
+        createContact({
+          editor: new MarkerEditor(deps.editing.store, now),
+          store: deps.editing.store,
+          queue,
+          mailer: deps.reminders.mailer,
+          signer: deps.reminders.signer,
+          verifyPerson: deps.editing.verifyPerson,
+          siteUrl: deps.siteUrl,
+          now,
+        }),
+      );
+    } else {
+      app.all("/api/contact/*", (c) => c.json({ error: "Messages are not set up." }, 503));
     }
     app.route(
       "/api",

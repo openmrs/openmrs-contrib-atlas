@@ -76,6 +76,8 @@ const E2E_MARKERS: Record<string, Cell>[] = [
     openmrs_version: "2.4",
     confirmed_at: "2025-09-01",
     status: "active",
+    // Accepts messages through the Atlas (specs/contact-relay).
+    contact: "yes",
   },
   {
     id: "e2e00000-0000-4000-8000-000000000003",
@@ -148,7 +150,9 @@ const E2E_MARKERS: Record<string, Cell>[] = [
 
 async function main() {
   const fixed = new Date("2026-11-01T00:00:00Z");
-  await writeSnapshot("dev-data", snapshotFrom(SAMPLE_MARKERS, fixed).snapshot);
+  // The first sample accepts messages, so the Contact button can be tried locally.
+  const samples = SAMPLE_MARKERS.map((m, i) => (i === 0 ? { ...m, contact: "yes" } : m));
+  await writeSnapshot("dev-data", snapshotFrom(samples, fixed).snapshot);
   await writeSnapshot("e2e/static", snapshotFrom(E2E_MARKERS, fixed).snapshot);
 
   if (process.argv.includes("--live")) {

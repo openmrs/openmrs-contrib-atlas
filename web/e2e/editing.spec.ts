@@ -66,6 +66,7 @@ async function stubApi(page: Page, overrides: Partial<State> = {}): Promise<Stat
     me: {
       username: "jdoe",
       admin: false,
+      email: "jdoe@example.org",
       markers: [
         {
           id: ids.kampala,
@@ -151,10 +152,10 @@ async function stubApi(page: Page, overrides: Partial<State> = {}): Promise<Stat
             type: "Clinical",
           },
           problems: [],
+          contact: { contact_name: "", contact_email: "", contact: "" },
           ...(state.role === "editor"
             ? {}
             : {
-                contact: { contact_name: "", contact_email: "" },
                 owner: "jdoe",
                 editors: state.editors,
                 offer_to: state.offer_to,
@@ -641,7 +642,8 @@ test.describe("Delete a marker", () => {
     await expect(page.getByRole("button", { name: "More actions" })).toHaveCount(0);
     await page.getByRole("button", { name: "Edit" }).click();
     await expect(page.getByLabel("Website")).toBeVisible();
-    await expect(page.getByLabel("Contact email")).toHaveCount(0);
+    // Editors now see contact details (specs/marker-ownership), but still can't manage editors.
+    await expect(page.getByLabel("Contact email")).toBeVisible();
     await expect(page.getByText("Add an editor")).toHaveCount(0);
   });
 });
@@ -1575,5 +1577,36 @@ test.describe("Staying signed in", () => {
     const patches = state.requests.filter((r) => r.method === "PATCH");
     expect(patches[1]?.body).toMatchObject({ fields: { notes: "Checked by an admin" } });
     await expect(page.getByRole("alert").filter({ hasText: "For your safety" })).toHaveCount(0);
+  });
+});
+
+test.describe("Turning messages on (specs/marker-editing)", () => {
+  test("Scenario: Use my email address, then Turning messages on", async ({ page }) => {
+    const state = await stubApi(page);
+    await signedIn(page);
+    await page.goto(openKampala);
+    await page.getByRole("button", { name: "Edit" }).click();
+    const email = page.getByLabel("Contact email");
+    await expect(email).toHaveValue("");
+    await page.getByRole("button", { name: "Use my email address" }).click();
+    await expect(email).toHaveValue("jdoe@example.org");
+    // Filled in, so the shortcut has nothing left to do.
+    await expect(page.getByRole("button", { name: "Use my email address" })).toHaveCount(0);
+    await page.getByLabel("Accept messages through the Atlas").check();
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("heading", { name: "Renamed Rollout" })).toBeVisible();
+    expect(state.requests[0]).toMatchObject({
+      method: "PATCH",
+      body: { contact: { contact_email: "jdoe@example.org", contact: "yes" } },
+    });
+  });
+
+  test("editors see the contact fields and the opt-in", async ({ page }) => {
+    await stubApi(page, { role: "editor" });
+    await signedIn(page);
+    await page.goto(openKampala);
+    await page.getByRole("button", { name: "Edit" }).click();
+    await expect(page.getByLabel("Contact email")).toBeEnabled();
+    await expect(page.getByLabel("Accept messages through the Atlas")).toBeVisible();
   });
 });

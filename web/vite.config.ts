@@ -89,6 +89,8 @@ export default defineConfig({
       input: {
         main: resolve(import.meta.dirname, "index.html"),
         reminder: resolve(import.meta.dirname, "reminder.html"),
+        // The page behind contact confirmation links (specs/contact-relay), styled like reminder's.
+        message: resolve(import.meta.dirname, "message.html"),
         // What the service draws the world images from (specs/map-export).
         world: resolve(import.meta.dirname, "world.html"),
         // The map other websites frame (specs/map-embed).

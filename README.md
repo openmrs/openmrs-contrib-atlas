@@ -24,6 +24,9 @@ A world map of OpenMRS implementations, at [atlas.openmrs.org](https://atlas.ope
   whole map at 1080p or 4K, light or dark, redrawn nightly at fixed addresses.
 - **Feeds.** `/rss` lists the newest additions and changes, and takes the map's filters, such as
   `/rss?org=Partners+In+Health`.
+- **Contact.** Sites can opt in to messages: visitors write from the site's details, and the
+  Atlas emails the site's contact with replies going straight back to the sender. No address is
+  ever shown. Signed-in people send at once; anyone else confirms their address by email first.
 - **Editing.** People sign in with their OpenMRS ID to add sites, edit their own, add editors,
   transfer ownership (with emails to both people), and claim sites that have no owner. Admins
   review claims and can edit any site.

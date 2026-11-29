@@ -110,7 +110,7 @@ export interface MarkerForm {
   status: string;
   fields: Record<string, string | number>;
   problems: string[];
-  contact?: { contact_name: string; contact_email: string };
+  contact?: { contact_name: string; contact_email: string; contact?: string };
   owner?: string;
   editors?: string[];
   offer_to?: string;
@@ -162,4 +162,33 @@ export function savedNotice(published: boolean): string {
   return published
     ? "Saved. Others will see this within 10 minutes."
     : "Saved. Others will see this after the next publish, within a day at most.";
+}
+
+/** What sending a message did: delivered, or waiting for the visitor to confirm their address. */
+export type ContactState = "sent" | "confirm";
+
+/**
+ * Sends a message through a marker's Contact form (specs/contact-relay). Signed in, it goes as
+ * the person, with replies to the email on their OpenMRS ID; otherwise `email` is required and
+ * the service emails a link to confirm it first.
+ */
+export async function sendContact(
+  markerId: string,
+  body: { name: string; message: string; email?: string; website?: string },
+  signedIn: boolean,
+): Promise<ContactState> {
+  const path = `/contact/${encodeURIComponent(markerId)}`;
+  if (signedIn) return (await api<{ state: ContactState }>(path, "POST", body)).state;
+  const res = await fetch(`${config.apiBaseUrl}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    state?: ContactState;
+    error?: string;
+    errors?: FieldError[];
+  };
+  if (!res.ok) throw new ApiError(res.status, data.error ?? "Something went wrong.", data.errors);
+  return data.state ?? "confirm";
 }
