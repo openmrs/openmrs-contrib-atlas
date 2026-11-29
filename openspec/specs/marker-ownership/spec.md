@@ -70,7 +70,7 @@ An owner SHALL be able to offer ownership to one existing, enabled OpenMRS ID at
 
 #### Scenario: Offer made
 - **WHEN** an owner offers a marker to `asmith`
-- **THEN** the owner is still the owner, `confirmed_at` becomes the current time, the offer appears in `asmith`'s My markers, and the owner sees that it is pending and is told to let `asmith` know
+- **THEN** the owner is still the owner, `confirmed_at` becomes the current time, the offer appears in `asmith`'s My markers, `asmith` is emailed about it, and the owner sees that it is pending and that `asmith` will be emailed
 
 #### Scenario: Offer to an unknown OpenMRS ID
 - **WHEN** an owner offers a marker to an OpenMRS ID that does not exist
@@ -182,3 +182,41 @@ When an owner adds or removes an editor, the editors list SHALL show the change 
 #### Scenario: Removal fails
 - **WHEN** removing `asmith` fails because the service can't be reached
 - **THEN** `asmith` is back in the list and the owner is told the change didn't work
+
+### Requirement: Transfer emails
+When an offer of ownership is made, accepted or declined, the person who didn't act SHALL be emailed: the recipient when it is offered, and the owner who offered it when it is accepted or declined. Each email SHALL name the marker and the other person. Cancelled and expired offers SHALL send no email. Transfer emails SHALL be sent even to people who turned reminders off.
+
+#### Scenario: Offer made
+- **WHEN** `jdoe` offers "Kampala Clinic" to `asmith`
+- **THEN** `asmith` is emailed that `jdoe` offered them ownership of "Kampala Clinic", that they can accept or decline in My markers (with a link), and the date the offer expires
+
+#### Scenario: Offer accepted
+- **WHEN** `asmith` accepts the offer
+- **THEN** `jdoe` is emailed that `asmith` now owns "Kampala Clinic" and that `jdoe` stays on as an editor, and `asmith` is not emailed
+
+#### Scenario: Offer declined
+- **WHEN** `asmith` declines the offer
+- **THEN** `jdoe` is emailed that `asmith` declined and that `jdoe` is still the owner
+
+#### Scenario: Offer cancelled
+- **WHEN** `jdoe` cancels the offer before `asmith` answers
+- **THEN** nobody is emailed, and the offer is gone from `asmith`'s My markers
+
+#### Scenario: Offer made by an admin
+- **WHEN** an admin offers `jdoe`'s marker to `asmith`
+- **THEN** `asmith`'s email says the offer is from the marker's owner, `jdoe`, and `jdoe` is told when `asmith` accepts or declines
+
+#### Scenario: No email address
+- **WHEN** the account the email is for has no email address in Keycloak
+- **THEN** the transfer goes ahead, no email is sent, and the missing address is logged without it
+
+### Requirement: Answering an offer shows progress
+While an answer to an offer of ownership is being sent, its Accept and Decline buttons SHALL be disabled, and the button pressed SHALL say what is happening.
+
+#### Scenario: Accepting
+- **WHEN** a person presses Accept on an offer in My markers
+- **THEN** both buttons are disabled at once, Accept reads "Accepting…" until the service answers, and a second tap does nothing
+
+#### Scenario: Declining
+- **WHEN** a person presses Decline
+- **THEN** both buttons are disabled at once and Decline reads "Declining…" until the service answers

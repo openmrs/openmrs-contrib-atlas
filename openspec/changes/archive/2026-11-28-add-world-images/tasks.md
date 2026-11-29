@@ -75,7 +75,7 @@
   - the caption and attribution readable at both sizes.
 
   Check the Download panel's World images section.
-- [ ] 6.3 (manual) The next morning, the manifest's `drawn_at` is from about 03:00 UTC, and the logs show `world-images`.
+- [x] 6.3 (manual) The next morning, the manifest's `drawn_at` is from about 03:00 UTC, and the logs show `world-images`.
 
 ## Workflow follow-up
 
