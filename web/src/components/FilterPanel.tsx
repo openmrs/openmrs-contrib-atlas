@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { countryName } from "../lib/countries.ts";
-import { hasFilters, organisationKey } from "../lib/filters.ts";
+import { hasFilters, organisationKey, organisationSpellings } from "../lib/filters.ts";
 import { distributionGroup, OTHER, versionGroup, type Lists } from "../lib/groups.ts";
 import { NO_FILTERS, UNKNOWN, type Filters, type PublicMarker } from "../lib/types.ts";
 import { useEscape } from "./useEscape.ts";
@@ -27,18 +27,7 @@ function present(markers: PublicMarker[], pick: (m: PublicMarker) => string | un
  * use (ties go to the alphabetically first), sorted (specs/map-view, "Filter by organisation").
  */
 export function organisationOptions(markers: PublicMarker[]): string[] {
-  const spellings = new Map<string, Map<string, number>>();
-  for (const m of markers) {
-    const name = m.organisation?.trim().replace(/\s+/g, " ");
-    if (!name) continue;
-    const key = organisationKey(name);
-    const counts = spellings.get(key) ?? new Map<string, number>();
-    counts.set(name, (counts.get(name) ?? 0) + 1);
-    spellings.set(key, counts);
-  }
-  return [...spellings.values()]
-    .map((counts) => [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]![0])
-    .sort((a, b) => a.localeCompare(b));
+  return [...organisationSpellings(markers).values()].sort((a, b) => a.localeCompare(b));
 }
 
 function ordered(values: Set<string>, order: string[]): string[] {

@@ -5,7 +5,7 @@
 
 #### Scenario: An organisation's feed
 - **WHEN** a feed reader fetches `/rss?org=partners+in+health`
-- **THEN** every item is for a marker whose organisation is Partners In Health, in any spelling the map would match, and the title names Partners In Health
+- **THEN** every item is for a marker whose organisation is Partners In Health, in any spelling the map would match, and the title names Partners In Health in its usual spelling
 
 #### Scenario: Several filters
 - **WHEN** a feed reader fetches `/rss?country=KE&type=Clinical`
@@ -24,11 +24,15 @@
 - **THEN** it receives a valid feed with no items
 
 ### Requirement: Filtered feeds reach back
-Each publish SHALL keep the events of the newest 5,000 change-log rows for filtered feeds, holding only each event's time, marker and kind. These SHALL not be served as a file. Filtered feeds SHALL be built from the latest publish, so they're as current as the full feed.
+Each publish SHALL keep the events of the newest 5,000 change-log rows for filtered feeds, holding only each event's time, marker and kind. These SHALL not be served as a file. In a filtered feed, a marker with no logged arrival SHALL join the Atlas on its creation date. Filtered feeds SHALL be built from the latest publish.
 
 #### Scenario: A quiet organisation
 - **WHEN** an organisation's only change is older than the newest 500 changes in the log, but among the newest 5,000
 - **THEN** its filtered feed still lists that change
+
+#### Scenario: Sites from before the log
+- **WHEN** a feed reader fetches `/rss?country=KE` and a Kenyan site has no logged changes
+- **THEN** the feed has "<site> joins the Atlas", dated by the site's creation date, and the full feed has no such item
 
 #### Scenario: After an edit
 - **WHEN** a marker of the organisation is updated in the Atlas

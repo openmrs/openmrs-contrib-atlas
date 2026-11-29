@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { FEED_ITEMS, feedEvents, feedRss, toRss } from "./feed.ts";
+import { FEED_ITEMS, describeFilters, feedEvents, feedRss, toRss } from "./feed.ts";
 import { NO_FILTERS, parseFilters } from "./filters.ts";
 import { lookupValues, markerRow, markerValues } from "./fixtures.ts";
 import { parseLookups } from "./rows.ts";
@@ -203,7 +203,12 @@ describe("Filtered feeds", () => {
 
   it("Scenario: Several filters", () => {
     const rss = feed("country=KE&type=Clinical");
-    expect(titles(rss)).toEqual(["Shut Clinic has closed", "Nairobi Clinic joins the Atlas"]);
+    // Shut Clinic's arrival isn't in the log, so it's dated by its created_at.
+    expect(titles(rss)).toEqual([
+      "Shut Clinic has closed",
+      "Nairobi Clinic joins the Atlas",
+      "Shut Clinic joins the Atlas",
+    ]);
     expect(channel(rss, "title")?.textContent).toBe("OpenMRS Atlas: Kenya · Clinical");
   });
 
@@ -244,6 +249,34 @@ describe("Filtered feeds", () => {
       SITE,
       parseFilters(new URLSearchParams("org=Partners+In+Health")),
     );
-    expect(titles(rss)).toEqual(["PIH Rwinkwavu joins the Atlas"]);
+    // Its logged arrival, not one made up from created_at.
+    expect(items(rss)[0]).toEqual({
+      title: "PIH Rwinkwavu joins the Atlas",
+      link: `${SITE}/?marker=${PIH}`,
+      guid: `${PIH}/add/2025-06-01T00:00:00.000Z`,
+    });
+  });
+
+  it("dates arrivals missing from the log by created_at, in filtered feeds only", () => {
+    const rss = feedRss(many, [], SITE, parseFilters(new URLSearchParams("country=KE")));
+    expect(items(rss)).toEqual([
+      {
+        title: "Nairobi Clinic joins the Atlas",
+        link: `${SITE}/?marker=${NAIROBI}`,
+        guid: `${NAIROBI}/add/2024-03-01T00:00:00.000Z`,
+      },
+      {
+        title: "Shut Clinic joins the Atlas",
+        link: `${SITE}/?marker=${SHUT}`,
+        guid: `${SHUT}/add/2024-03-01T00:00:00.000Z`,
+      },
+    ]);
+    expect(items(feedRss(many, [], SITE, NO_FILTERS))).toEqual([]);
+  });
+
+  it("names an organisation in its usual spelling", () => {
+    const spellings = new Map([["partners in health", "Partners In Health"]]);
+    const filters = parseFilters(new URLSearchParams("org=PARTNERS+in+health&org=Nobody"));
+    expect(describeFilters(filters, spellings).title).toBe("Partners In Health · Nobody");
   });
 });

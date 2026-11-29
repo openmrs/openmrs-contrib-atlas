@@ -266,7 +266,8 @@ describe("Filtered feeds (specs/change-feed)", () => {
     expect(res.headers.get("Content-Type")).toBe("application/rss+xml; charset=utf-8");
     expect(res.headers.get("Cache-Control")).toBe(CACHE.published);
     const body = await res.text();
-    expect(body).toContain("<title>OpenMRS Atlas: partners in health</title>");
+    // Named in its usual spelling, whatever the address said.
+    expect(body).toContain("<title>OpenMRS Atlas: Partners In Health</title>");
     expect(body).toContain("<title>PIH Clinic joins the Atlas</title>");
     expect(body).not.toContain("Other Clinic");
     expect(body).toContain("https://atlas.example.org/?marker=m1");

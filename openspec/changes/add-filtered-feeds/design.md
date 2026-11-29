@@ -42,7 +42,9 @@ The publish writes these to `feed-events.json` as `{ generated_at, events: [{ at
 - with no filter, the same items as today, so `rss.xml` doesn't change, except that it now reaches back past 500 rows when the newest changes are for unpublished markers;
 - with a filter, the channel title becomes "OpenMRS Atlas: Partners In Health · Kenya" and the description lists the filters. The `<link>` is the Atlas view with those filters, and `atom:link` is the filtered feed's own address.
 
-The filter's labels use the values as given, country codes as English names, `confirmed=2` as "confirmed in the last 2 years", and `closed=hide` as "open sites only".
+A marker with no logged "add" event (the log starts at the 3.0 cutover) gets one dated by its `created_at`, in filtered feeds only, so a quiet organisation's feed lists its sites from the start. The plain feed keeps to logged events.
+
+Organisations are named in their usual spelling (`organisationSpellings`, shared with the filter panel). Other labels use the values as given, country codes as English names, `confirmed=2` as "confirmed in the last 2 years", and `closed=hide` as "open sites only".
 
 ### Serve `/rss` by query
 

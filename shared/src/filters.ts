@@ -73,6 +73,28 @@ export function organisationKey(name: string): string {
   return name.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
+/**
+ * Each organisation's usual spelling, by key: the most common among the markers, ties
+ * alphabetical. The filter panel lists these, and filtered feeds name them.
+ */
+export function organisationSpellings(markers: PublicMarker[]): Map<string, string> {
+  const spellings = new Map<string, Map<string, number>>();
+  for (const m of markers) {
+    const name = m.organisation?.trim().replace(/\s+/g, " ");
+    if (!name) continue;
+    const key = organisationKey(name);
+    const counts = spellings.get(key) ?? new Map<string, number>();
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+    spellings.set(key, counts);
+  }
+  return new Map(
+    [...spellings].map(([key, counts]) => [
+      key,
+      [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]![0],
+    ]),
+  );
+}
+
 function matchesOrganisation(selected: string[], value: string | undefined): boolean {
   if (selected.length === 0) return true;
   if (!value?.trim()) return false;

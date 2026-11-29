@@ -5,5 +5,6 @@ export {
   applyFilters,
   hasFilters,
   organisationKey,
+  organisationSpellings,
   parseFilters,
 } from "@openmrs-atlas/shared/filters";

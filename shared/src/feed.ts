@@ -1,4 +1,12 @@
-import { appendFilters, applyFilters, hasFilters, listsOf, type Filters } from "./filters.ts";
+import {
+  appendFilters,
+  applyFilters,
+  hasFilters,
+  listsOf,
+  organisationKey,
+  organisationSpellings,
+  type Filters,
+} from "./filters.ts";
 import { toRawRows, text } from "./rows.ts";
 import { COLUMNS, type Cell } from "./schema.ts";
 import type { AtlasSnapshot, PublicMarker } from "./snapshot.ts";
@@ -122,6 +130,22 @@ function summary(marker: PublicMarker): string {
   return parts.filter(Boolean).join(" · ");
 }
 
+/**
+ * The log starts at the 3.0 cutover, so most markers have no "joins the Atlas" event in it. Each
+ * such marker gets one dated by its `created_at` in a filtered feed, so it lists its sites from
+ * the start. The full feed has plenty of real events, and keeps to them.
+ */
+function withArrivals(events: FeedEvent[], markers: PublicMarker[]): FeedEvent[] {
+  const added = new Set(events.filter((e) => e.kind === "add").map((e) => e.id));
+  const arrivals: FeedEvent[] = [];
+  for (const m of markers) {
+    const at = m.created_at ? new Date(m.created_at) : undefined;
+    if (added.has(m.id) || !at || Number.isNaN(at.getTime())) continue;
+    arrivals.push({ kind: "add", id: m.id, at: at.toISOString() });
+  }
+  return [...events, ...arrivals];
+}
+
 const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
 function countryName(code: string): string {
   try {
@@ -131,10 +155,19 @@ function countryName(code: string): string {
   }
 }
 
-/** The filters in words, for a filtered feed's title ("Partners In Health · Kenya") and description. */
-export function describeFilters(filters: Filters): { title: string; details: string[] } {
+/**
+ * The filters in words, for a filtered feed's title ("Partners In Health · Kenya") and description.
+ * Organisations take their usual spelling when `spellings` knows them.
+ */
+export function describeFilters(
+  filters: Filters,
+  spellings: ReadonlyMap<string, string> = new Map(),
+): { title: string; details: string[] } {
+  const organisations = filters.organisations.map(
+    (o) => spellings.get(organisationKey(o)) ?? o.trim(),
+  );
   const parts: [string, string[]][] = [
-    ["Organisation", filters.organisations],
+    ["Organisation", [...new Set(organisations)]],
     ["Country", filters.countries.map(countryName)],
     ["Type", filters.types],
     ["Distribution", filters.distributions],
@@ -179,7 +212,7 @@ export function feedRss(
     ? applyFilters(snapshot.markers, filtered, now, listsOf(snapshot))
     : snapshot.markers;
   const markers = new Map(shown.map((m) => [m.id, m]));
-  const items = events
+  const items = (filtered ? withArrivals(events, shown) : events)
     .filter((e) => markers.has(e.id))
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, FEED_ITEMS)
@@ -202,7 +235,7 @@ export function feedRss(
   let description = "New and updated OpenMRS implementations on the OpenMRS Atlas";
   let query = "";
   if (filtered) {
-    const words = describeFilters(filtered);
+    const words = describeFilters(filtered, organisationSpellings(snapshot.markers));
     title = `OpenMRS Atlas: ${words.title}`;
     description = `${description}. ${words.details.join(". ")}.`;
     const params = new URLSearchParams();

@@ -28,6 +28,7 @@
 ## 4. Checks and staging
 
 - [x] 4.1 Run the format check, typecheck, lint, unit tests, the e2e suite and the build.
+- [x] 4.2a Date arrivals missing from the log by `created_at` in filtered feeds, and name organisations in their usual spelling. Unit tests for both, and that the plain feed is unaffected.
 - [ ] 4.2 Push to `main`, update `gode`, and wait for a publish. Then fetch `/rss?org=…` on staging and check the result with an RSS validator.
 - [ ] 4.3 (manual) On staging, copy "Follow this view" for an organisation and add it to a feed reader. Optionally, check that adding `https://atlas-stg.openmrs.org/` to a reader finds the feed.
 
