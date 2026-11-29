@@ -1,31 +1,53 @@
-# OpenMRS Atlas 3.0
+# OpenMRS Atlas
 
 A world map of OpenMRS implementations, at [atlas.openmrs.org](https://atlas.openmrs.org).
 
-> **Status:** Atlas 4.x is built on `main`; every push to `main` builds the image
-> atlas-stg.openmrs.org runs, and release tags (`4.0`, `4.1`) build the one atlas.openmrs.org
-> runs. Atlas 2.0
-> (Express + MySQL) is retired; its code is kept, unmaintained, on the `2.x` branch. See
+> **Status:** Atlas 4.x is built on `main`. Every push to `main` builds the image
+> atlas-stg.openmrs.org runs, and release tags (such as `4.2`) build the one atlas.openmrs.org
+> runs; [Releases](https://github.com/openmrs/openmrs-contrib-atlas/releases) say what each added.
+> Atlas 2.0 (Express + MySQL) is retired; its code is kept, unmaintained, on the `2.x` branch. See
 > [`infra/README.md`](infra/README.md) for the environments.
+
+## What it does
+
+- **The map.** Every OpenMRS implementation as a pin, coloured by type, distribution or version,
+  clustered where they're close, and faded as they go longer without being confirmed. Search finds
+  sites and places, a list shows the sites in view, and headline stats count what's shown.
+- **Filters.** By type, distribution, version, country, organisation, how recently a site was
+  confirmed, and whether closed sites show. The address keeps the view and filters, so any view
+  can be shared.
+- **Sharing.** _Share this map_ copies a link to the view, gives an `<iframe>` to embed it on any
+  website (`/embed`, the only page other sites may frame), and a feed of changes to the sites
+  shown. Each marker has a permalink, `/marker/<id>`, with a social card and an "On the OpenMRS
+  Atlas" badge for the implementation's own website.
+- **Downloads.** The data as CSV or GeoJSON, an image of the current view, and world images: the
+  whole map at 1080p or 4K, light or dark, redrawn nightly at fixed addresses.
+- **Feeds.** `/rss` lists the newest additions and changes, and takes the map's filters, such as
+  `/rss?org=Partners+In+Health`.
+- **Editing.** People sign in with their OpenMRS ID to add sites, edit their own, add editors,
+  transfer ownership (with emails to both people), and claim sites that have no owner. Admins
+  review claims and can edit any site.
+- **Staying current.** Owners get emailed reminders to confirm their sites are still running,
+  with a one-click "Still current" link.
 
 ## How it works
 
-- **Data lives in a Google Sheet.** One row per marker; private fields (owners, contact details)
-  sit on a separate tab and are never published.
-- **Visitors never read the sheet.** A small service validates the sheet and publishes snapshot
-  files (`atlas.json`, GeoJSON, CSV), both whenever the sheet is edited and nightly. It runs as
-  one Docker container per environment on OpenMRS infrastructure, and also serves the map site
-  and the published files.
-- **The map is a static site** (React, Vite, MapLibre GL JS with OpenFreeMap tiles) that loads
-  the snapshot.
-- **Sign-in** uses OpenMRS Keycloak. People add and edit markers on the site, and the service
-  writes those changes to the sheet.
-- **Sharing.** Every marker has a permalink, `/marker/<id>`, with link preview tags and a social
-  card drawn when publishing. The Share dialog offers the link, the social networks, the card and
-  an "On the OpenMRS Atlas" badge (`/badges/on-the-atlas-light.svg` and `-dark.svg`) for
-  implementations' own websites.
-- **Claims.** A signed-in person can claim a marker that has no owner. An admin approves or
-  declines each claim in the Atlas, and the claimant is told by email.
+- **Data lives in a Google Sheet.** One row per marker; private fields (owners, editors, contact
+  details) sit on a separate tab and are never published. Admins can edit the sheet directly; an
+  Apps Script bound to it logs those edits and asks for a publish.
+- **Visitors never read the sheet.** A TypeScript service (Node 24, Hono) validates the sheet and
+  publishes snapshot files (`atlas.json`, GeoJSON, CSV, the RSS feed) on every change and
+  nightly. It also serves the map site, the published files and logos, takes the site's edits
+  through its API and writes them to the sheet, sends email through Mandrill, and runs the daily
+  jobs: the nightly publish, social cards, world images (drawn with headless Chromium) and
+  reminders.
+- **One container per environment.** The service runs as a Docker image on OpenMRS
+  infrastructure on Jetstream 2, staging on `gode` and production on `goba`, keeping its files in
+  a backed-up volume.
+- **The map is a static site** (React, Vite, MapLibre GL JS with OpenFreeMap tiles) that loads the
+  snapshot. Its embed page and world-image page are separate, smaller entries.
+- **Sign-in** uses OpenMRS Keycloak (OIDC). Admins are the Keycloak group
+  `atlas-administrators`.
 
 The requirements and design live in [`openspec/`](openspec/). Each piece of work is an OpenSpec
 change: proposed, applied, then archived into `openspec/specs/`. Background and rationale are in the
@@ -33,14 +55,15 @@ change: proposed, applied, then archived into `openspec/specs/`. Background and 
 
 ## Repository layout
 
-| Path           | What it is                                                                |
-| -------------- | ------------------------------------------------------------------------- |
-| `shared/`      | Sheet schema, validation, snapshot builders. Pure TypeScript, no I/O.     |
-| `web/`         | The map site.                                                             |
-| `service/`     | The service: validate, publish, serve. Also `npm run setup:sheet`.        |
-| `apps-script/` | Apps Script bound to the sheet: edit bookkeeping and publish triggers.    |
-| `migration/`   | One-off copy of Atlas 2.0 data into the sheet; `fixtures/` holds 2.0 SQL. |
-| `openspec/`    | Specs and change proposals.                                               |
+| Path           | What it is                                                                   |
+| -------------- | ---------------------------------------------------------------------------- |
+| `shared/`      | Sheet schema, validation, snapshot and feed builders, the map's filters.     |
+| `web/`         | The map site.                                                                |
+| `service/`     | The service: publish, serve, edit, email, daily jobs. `npm run setup:sheet`. |
+| `apps-script/` | Apps Script bound to the sheet: edit bookkeeping and publish triggers.       |
+| `migration/`   | The one-off copy of Atlas 2.0 data into the sheet (done); 2.0 SQL fixtures.  |
+| `infra/`       | Building, deploying and running the image; security headers.                 |
+| `openspec/`    | Specs and change proposals.                                                  |
 
 ## Local development
 
@@ -58,7 +81,7 @@ npm run lint
 
 ```sh
 npm run dev -w web                                    # sample data, http://localhost:5173
-npm run fixtures -w web -- --live                     # once: fetch ~450 real markers from Atlas 2.0
+npm run fixtures -w web -- --live                     # once: fetch the Atlas's ~450 real markers
 VITE_DATA_FILE=live.json npm run dev -w web           # the map with real data
 npm run e2e -w web                                    # Playwright tests (offline map style)
 ```
@@ -67,8 +90,8 @@ Run `npx -w web playwright install chromium` once before the first `e2e` run.
 
 ### Local services
 
-`docker compose up -d` starts **mysql** on port 3306: an Atlas 2.0 database with the 2.0 schema
-and demo data (database `atlasdb`, user `atlas`, password `atlas`), the source for the migration.
+Only for work on the migration: `docker compose up -d` starts **mysql** on port 3306, an Atlas 2.0
+database with the 2.0 schema and demo data (database `atlasdb`, user `atlas`, password `atlas`).
 
 ### The service
 

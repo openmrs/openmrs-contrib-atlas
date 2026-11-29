@@ -146,7 +146,8 @@
       "distribution": "OpenMRS 1.x",
       "openmrs_version": "1.10",
       "site_count": 50,
-      "confirmed_at": "2026-01-01T00:00:00.000Z"
+      "confirmed_at": "2026-01-01T00:00:00.000Z",
+      "status": "active"
     },
     {
       "id": "e2e00000-0000-4000-8000-000000000002",
@@ -157,7 +158,8 @@
       "type": "Research",
       "distribution": "KenyaEMR",
       "openmrs_version": "2.4",
-      "confirmed_at": "2025-09-01T00:00:00.000Z"
+      "confirmed_at": "2025-09-01T00:00:00.000Z",
+      "status": "active"
     },
     {
       "id": "e2e00000-0000-4000-8000-000000000003",
@@ -167,7 +169,8 @@
       "country": "UG",
       "type": "Clinical",
       "site_count": 3,
-      "confirmed_at": "2018-01-01T00:00:00.000Z"
+      "confirmed_at": "2018-01-01T00:00:00.000Z",
+      "status": "active"
     },
     {
       "id": "e2e00000-0000-4000-8000-000000000004",
@@ -181,7 +184,8 @@
       "openmrs_version": "2.4",
       "url": "https://example.org/nairobi",
       "notes": "Details at https://example.org/about. <script>window.hacked = true</script>",
-      "confirmed_at": "2025-06-01T00:00:00.000Z"
+      "confirmed_at": "2025-06-01T00:00:00.000Z",
+      "status": "active"
     },
     {
       "id": "e2e00000-0000-4000-8000-000000000005",
@@ -192,7 +196,8 @@
       "type": "Development",
       "distribution": "Bahmni",
       "openmrs_version": "Other",
-      "confirmed_at": "2017-11-01T00:00:00.000Z"
+      "confirmed_at": "2017-11-01T00:00:00.000Z",
+      "status": "active"
     },
     {
       "id": "e2e00000-0000-4000-8000-000000000006",
@@ -204,7 +209,8 @@
       "type": "Evaluation",
       "distribution": "Reference Application 2.x",
       "openmrs_version": "2.2",
-      "confirmed_at": "2023-05-01T00:00:00.000Z"
+      "confirmed_at": "2023-05-01T00:00:00.000Z",
+      "status": "active"
     },
     {
       "id": "e2e00000-0000-4000-8000-000000000007",
@@ -215,7 +221,8 @@
       "type": "Clinical",
       "distribution": "Reference Application 3.x (O3)",
       "openmrs_version": "3.8",
-      "confirmed_at": "2026-06-01T00:00:00.000Z"
+      "confirmed_at": "2026-06-01T00:00:00.000Z",
+      "status": "active"
     },
     {
       "id": "e2e00000-0000-4000-8000-000000000008",
@@ -224,7 +231,8 @@
       "longitude": -71.06,
       "country": "US",
       "type": "Other",
-      "confirmed_at": "2026-09-01T00:00:00.000Z"
+      "confirmed_at": "2026-09-01T00:00:00.000Z",
+      "status": "active"
     }
   ]
 }

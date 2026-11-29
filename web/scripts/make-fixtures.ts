@@ -3,7 +3,7 @@
  *
  *   npm run fixtures -w web            sample data for `npm run dev` (dev-data/atlas.json)
  *                                      and end-to-end test data (e2e/static/atlas.json)
- *   npm run fixtures -w web -- --live  also: dev-data/live.json from the public Atlas 2.0 API,
+ *   npm run fixtures -w web -- --live  also: dev-data/live.json, the Atlas's published snapshot,
  *                                      for trying the map with ~450 real markers (git-ignored)
  */
 import { mkdir, writeFile } from "node:fs/promises";
@@ -146,38 +146,18 @@ const E2E_MARKERS: Record<string, Cell>[] = [
   },
 ];
 
-/** Maps an Atlas 2.0 /api/markers row to a sheet row (public fields only). */
-function fromAtlas2(m: Record<string, unknown>): Record<string, Cell> {
-  const s = (v: unknown) => (v === null || v === undefined ? "" : String(v));
-  const date = (v: unknown) => (s(v).startsWith("0000") ? "" : s(v));
-  return {
-    id: s(m.id),
-    name: s(m.name),
-    latitude: s(m.latitude),
-    longitude: s(m.longitude),
-    type: s(m.type),
-    url: s(m.url).startsWith("http") ? s(m.url) : "",
-    notes: s(m.notes),
-    created_at: date(m.date_created),
-    updated_at: date(m.date_changed),
-    confirmed_at: date(m.date_changed),
-    status: "active",
-  };
-}
-
 async function main() {
   const fixed = new Date("2026-11-01T00:00:00Z");
   await writeSnapshot("dev-data", snapshotFrom(SAMPLE_MARKERS, fixed).snapshot);
   await writeSnapshot("e2e/static", snapshotFrom(E2E_MARKERS, fixed).snapshot);
 
   if (process.argv.includes("--live")) {
-    const res = await fetch("https://atlas.openmrs.org/api/markers");
-    const rows = ((await res.json()) as Record<string, unknown>[]).map(fromAtlas2);
-    const { snapshot, problems } = snapshotFrom(rows, new Date());
+    // Already in the snapshot format: the file the deployed map loads.
+    const res = await fetch("https://atlas.openmrs.org/data/atlas.json");
+    if (!res.ok) throw new Error(`atlas.json answered ${res.status}`);
+    const snapshot = (await res.json()) as ReturnType<typeof buildSnapshot>;
     await writeSnapshot("dev-data", snapshot, "live");
-    console.log(
-      `live: ${snapshot.markers.length} markers, ${problems.length} invalid rows skipped`,
-    );
+    console.log(`live: ${snapshot.markers.length} markers`);
   }
 }
 
