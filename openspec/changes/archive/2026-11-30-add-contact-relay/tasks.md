@@ -54,7 +54,7 @@
 
 - [x] 5.1 Document the contact routes, the `/message` page, the new email kinds and the `messages` tab in `service/README.md`. Add contact to "What it does" in `README.md`. Remove the contact relay from `openspec/backlog.md`.
 - [x] 5.2 (manual) Run `npm run setup:sheet` against the staging sheet to add `contact` and `messages`. It only appends columns, and leaves a tab whose columns are in another order alone, saying what to add by hand.
-- [ ] 5.3 (manual) On staging, with addresses on the Mandrill allowlist:
+- [x] 5.3 (manual) On staging, with addresses on the Mandrill allowlist:
   - turn contact on for a test marker;
   - send a message while signed in, and check the Reply-To;
   - send one anonymously and confirm it;

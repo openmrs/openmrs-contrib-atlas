@@ -13,7 +13,7 @@ Each marker SHALL have at most one owner and any number of editors, identified b
 - **THEN** no edit controls are shown, and requests to change it are rejected with 403
 
 ### Requirement: Role permissions
-Editors SHALL be able to edit public fields, upload a logo and confirm a marker. Only the owner and admins SHALL be able to close, reopen or delete it, see or change contact details, manage editors or transfer ownership.
+Editors SHALL be able to edit public fields, upload a logo, confirm a marker, see and change its contact details, and turn messages on or off. Only the owner and admins SHALL be able to close, reopen or delete it, manage editors or transfer ownership.
 
 #### Scenario: Editor tries to delete
 - **WHEN** an editor sends a request to delete a marker
@@ -21,7 +21,7 @@ Editors SHALL be able to edit public fields, upload a logo and confirm a marker.
 
 #### Scenario: Editor opens the form
 - **WHEN** an editor opens the edit form
-- **THEN** it does not show or return the marker's contact name, contact email, owner or other editors
+- **THEN** it shows the marker's contact name, contact email and whether it accepts messages, but not its owner or other editors
 
 #### Scenario: Editor tries to close
 - **WHEN** an editor sends a request to close or reopen a marker

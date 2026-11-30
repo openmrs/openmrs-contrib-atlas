@@ -232,7 +232,7 @@ When a marker was opened from My markers, pressing Backspace or Delete SHALL ret
 - **THEN** nothing happens
 
 ### Requirement: Usage analytics
-When a Google Analytics measurement ID is configured, the site SHALL record page views and the events search, filter change, marker opened, list opened, download, share and claim. The share event SHALL record which method was used. When none is configured, no analytics requests SHALL be made.
+When a Google Analytics measurement ID is configured, the site SHALL record page views and the events search, filter change, marker opened, list opened, download, share, claim, contact opened and contact sent. The share event SHALL record which method was used. When none is configured, no analytics requests SHALL be made.
 
 #### Scenario: Staging without analytics
 - **WHEN** the site is built without a measurement ID
@@ -245,6 +245,10 @@ When a Google Analytics measurement ID is configured, the site SHALL record page
 #### Scenario: Claim sent
 - **WHEN** analytics is configured and a signed-in person sends a claim
 - **THEN** a claim event is recorded with the marker's id and nothing from the message
+
+#### Scenario: Message sent
+- **WHEN** analytics is configured and a signed-in person sends a message through the Contact form
+- **THEN** a contact sent event is recorded with the marker's id and nothing from the message or the sender
 
 ### Requirement: Closed sites on the map
 A marker with status `closed` SHALL be drawn as a grey pin whatever the colour-by choice. It SHALL otherwise behave like any other marker: it shows its site count when greater than 1, fades by freshness, counts towards the total of a cluster it falls into, and can be selected and found by search. It SHALL NOT be more prominent than other markers, and SHALL be drawn beneath them where they overlap.

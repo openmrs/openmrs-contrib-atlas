@@ -6,11 +6,15 @@ Rules shared by every email the Atlas sends, so staging never mails real impleme
 ## Requirements
 
 ### Requirement: One sender
-All Atlas email SHALL be sent through Mandrill from one no-reply address on a domain verified with SPF and DKIM, `atlas-noreply@openmrs.org` in production. Every email SHALL say that replies are not read and say where to get help instead.
+All Atlas email SHALL be sent through Mandrill from one no-reply address on a domain verified with SPF and DKIM, `atlas-noreply@openmrs.org` in production. Every email SHALL say that replies are not read and say where to get help instead, except a relayed message, whose replies go to its sender.
 
 #### Scenario: Where to get help
-- **WHEN** a person reads any Atlas email
+- **WHEN** a person reads any Atlas email other than a relayed message
 - **THEN** it says not to reply, and links to OpenMRS Talk (https://talk.openmrs.org/) and OpenMRS on Slack (https://openmrs.slack.com/) for help with the Atlas
+
+#### Scenario: Relayed message
+- **WHEN** a person reads a message relayed to them through the Atlas
+- **THEN** it comes from the Atlas's no-reply address with Reply-To set to the sender, and doesn't say that replies are unread
 
 ### Requirement: A way around links in email
 Email to site owners, editors and claimants (reminders, claim decisions and transfer emails) SHALL end with a postscript saying that people who want to avoid clicking on links in email can go to the OpenMRS Atlas in their browser at the site's address and sign in with their OpenMRS ID. The address SHALL be plain text, never a link, though email clients may make it one. Notices to the notice address SHALL NOT include it.

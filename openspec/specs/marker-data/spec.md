@@ -6,11 +6,11 @@ Defines how Atlas markers and their lookup lists are stored in the Atlas Google 
 ## Requirements
 
 ### Requirement: Sheet structure
-The Atlas sheet SHALL contain the tabs `markers`, `private`, `changes`, `pending`, `claims`, `reminders`, `unsubscribed`, `types`, `distributions`, `versions` and `problems`. Each marker is one row in `markers`; its private fields are one row in `private` with the same `id`.
+The Atlas sheet SHALL contain the tabs `markers`, `private`, `changes`, `pending`, `claims`, `reminders`, `unsubscribed`, `messages`, `types`, `distributions`, `versions` and `problems`. Each marker is one row in `markers`; its private fields are one row in `private` with the same `id`.
 
 #### Scenario: Marker columns
 - **WHEN** the `markers` tab is read
-- **THEN** its header row contains `id`, `name`, `organisation`, `latitude`, `longitude`, `type`, `distribution`, `openmrs_version`, `site_count`, `url`, `logo_url`, `notes`, `created_at`, `updated_at`, `confirmed_at` and `status`
+- **THEN** its header row contains `id`, `name`, `organisation`, `latitude`, `longitude`, `type`, `distribution`, `openmrs_version`, `site_count`, `url`, `logo_url`, `notes`, `created_at`, `updated_at`, `confirmed_at`, `status` and `contact`, where `contact` is `yes` or blank
 
 #### Scenario: Private columns
 - **WHEN** the `private` tab is read
@@ -39,6 +39,14 @@ The Atlas sheet SHALL contain the tabs `markers`, `private`, `changes`, `pending
 #### Scenario: Unsubscribed columns
 - **WHEN** the `unsubscribed` tab is read
 - **THEN** its header row contains `username` and `unsubscribed_at`
+
+#### Scenario: Message columns
+- **WHEN** the `messages` tab is read
+- **THEN** its header row contains `marker_id`, `sent_at`, `username` and `result`
+
+#### Scenario: Sheet without the contact column
+- **WHEN** the `markers` tab has no `contact` column
+- **THEN** it is read as before, with contact off for every marker
 
 ### Requirement: Required marker fields
 A marker row SHALL be valid only if `id`, `name`, `latitude`, `longitude`, `type` and `status` are present and well-formed.
