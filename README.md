@@ -3,7 +3,7 @@
 A world map of OpenMRS implementations, at [atlas.openmrs.org](https://atlas.openmrs.org).
 
 > **Status:** Atlas 4.x is built on `main`. Every push to `main` builds the image
-> atlas-stg.openmrs.org runs, and release tags (such as `4.2`) build the one atlas.openmrs.org
+> atlas-stg.openmrs.org runs, and release tags (such as `4.3`) build the one atlas.openmrs.org
 > runs; [Releases](https://github.com/openmrs/openmrs-contrib-atlas/releases) say what each added.
 > Atlas 2.0 (Express + MySQL) is retired; its code is kept, unmaintained, on the `2.x` branch. See
 > [`infra/README.md`](infra/README.md) for the environments.
@@ -48,7 +48,8 @@ A world map of OpenMRS implementations, at [atlas.openmrs.org](https://atlas.ope
   infrastructure on Jetstream 2, staging on `gode` and production on `goba`, keeping its files in
   a backed-up volume.
 - **The map is a static site** (React, Vite, MapLibre GL JS with OpenFreeMap tiles) that loads the
-  snapshot. Its embed page and world-image page are separate, smaller entries.
+  snapshot. Its embed page, world-image page, and the pages behind emailed reminder and
+  contact links are separate, smaller entries.
 - **Sign-in** uses OpenMRS Keycloak (OIDC). Admins are the Keycloak group
   `atlas-administrators`.
 

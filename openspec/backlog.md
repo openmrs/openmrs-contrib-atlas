@@ -9,7 +9,7 @@ Work not yet proposed as an OpenSpec change. When an item is picked up, it becom
 - **Posts to OpenMRS Talk (X4, Could).** New sites posted automatically.
 
 Already built from this phase: headline stats (M9), the RSS feed (X3, filtered like the map from
-Atlas 4.2), nightly world images (X2, Atlas 4.2) and the contact relay (C7, `add-contact-relay`).
+Atlas 4.2), nightly world images (X2, Atlas 4.2) and the contact relay (C7, Atlas 4.3).
 
 ## Phase 4 · As demand shows (from the design spec)
 
