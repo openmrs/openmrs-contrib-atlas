@@ -12,11 +12,12 @@ import type { ColourBy, Filters, MapView } from "./types.ts";
  *   closed=hide
  *   panel=list            the list of markers in view, open to anyone
  *   panel=mine|add|edit   a signed-in panel; edit applies to the marker above
+ *   panel=ownership       the Ownership panel, for admins only
  *   sort=country|sites|confirmed   the list's sort (name is the default and is omitted)
  *   share=1               opens the Share dialog for the marker once; never written back
  */
-export type SignedInPanel = "mine" | "add" | "edit";
-const SIGNED_IN_PANELS: SignedInPanel[] = ["mine", "add", "edit"];
+export type SignedInPanel = "mine" | "add" | "edit" | "ownership";
+const SIGNED_IN_PANELS: SignedInPanel[] = ["mine", "add", "edit", "ownership"];
 export type UrlPanel = SignedInPanel | "list";
 const PANELS: UrlPanel[] = [...SIGNED_IN_PANELS, "list"];
 const SORTS: ListSort[] = ["name", "country", "sites", "confirmed"];

@@ -333,6 +333,13 @@ describe("URL state (Shareable URLs)", () => {
     expect(parseUrlState(query)).toMatchObject({ panel: "list", sort: "sites" });
   });
 
+  // specs/ownership-review, "Ownership panel"
+  it("records and restores the Ownership panel", () => {
+    const query = formatUrlState({ colourBy: "type", filters: NO_FILTERS, panel: "ownership" });
+    expect(query).toBe("?panel=ownership");
+    expect(parseUrlState(query).panel).toBe("ownership");
+  });
+
   it("keeps a sort only with the list, and never the default", () => {
     const base = { colourBy: "type" as const, filters: NO_FILTERS };
     expect(formatUrlState({ ...base, panel: "list", sort: "name" })).toBe("?panel=list");

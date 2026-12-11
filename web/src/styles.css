@@ -727,6 +727,97 @@ button.link {
   font-size: 12px;
   color: var(--ink-quiet);
 }
+/* The Ownership panel, for admins (specs/ownership-review). */
+.ownership-search {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.ownership-search input {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.ownership-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  font-size: 14px;
+}
+.ownership-filters legend {
+  float: left;
+  margin-right: 4px;
+  padding: 0;
+  color: var(--ink-quiet);
+}
+.ownership-filters label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ownership-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 4px;
+}
+.ownership-bar .sort-by {
+  margin: 0;
+}
+.ownership-count {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--ink-quiet);
+}
+.ownership-entries li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.site-entries.ownership-entries button.site-name {
+  display: inline;
+  width: auto;
+  padding: 0;
+  border: 0;
+  text-align: left;
+  font-size: 14px;
+  color: var(--accent);
+}
+.site-entries.ownership-entries button.site-name:hover,
+.site-entries.ownership-entries button.site-name:focus-visible {
+  background: none;
+  text-decoration: underline;
+}
+.ownership-lines {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+.ownership-lines p {
+  margin: 0 0 2px;
+}
+.account-id {
+  border-radius: 2px;
+  cursor: help;
+}
+.account-id:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.account-full-name {
+  color: var(--ink-quiet);
+}
 .tag {
   margin-left: 6px;
   padding: 0 6px;

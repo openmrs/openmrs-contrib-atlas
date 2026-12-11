@@ -1145,3 +1145,97 @@ describe("Turning messages on (specs/marker-editing, specs/contact-relay)", () =
     expect(sheet.marker("contact", 2)).toBe("yes");
   });
 });
+
+// specs/ownership-review, "Ownership of every marker for admins"
+describe("Ownership of every marker for admins", () => {
+  interface Entry {
+    id: string;
+    name: string;
+    country: string;
+    status: string;
+    owner: string;
+    editors: string[];
+    transfer?: { to: string; expires_at: string };
+    claims: { username: string; created_at: string }[];
+  }
+  const row = (cells: Record<string, string | number>) =>
+    COLUMNS.markers.map((c) => cells[c] ?? "");
+
+  beforeEach(() => {
+    const extra = { latitude: 0.33, longitude: 32.58, type: "Clinical", updated_at: OLD };
+    sheet.tabs.markers!.push(
+      row({ ...extra, id: "m-hidden", name: "Hidden site", status: "hidden" }),
+      row({ ...extra, id: "m-closed", name: "Closed site", status: "closed" }),
+      row({ ...extra, id: "m-gone", name: "Gone site", status: "deleted" }),
+    );
+    sheet.tabs.private!.push(["m-closed", "bkim", "", "", ""], ["m-gone", "bkim", "", "", ""]);
+    sheet.tabs.claims!.push(
+      ["c1", "m-hidden", "cdoe", "I run it", OLD, "pending", "", "", ""],
+      ["c2", "m-hidden", "dlee", "Me too", NOW_ISO, "pending", "", "", ""],
+      ["c3", "m-hidden", "elin", "Old", OLD, "declined", "", "", ""],
+    );
+  });
+
+  const ownership = async (who: string) => {
+    const res = await call(who, "GET", "/ownership");
+    return {
+      res,
+      body: res.status === 200 ? ((await res.json()) as { markers: Entry[] }) : undefined,
+    };
+  };
+
+  it("Scenario: An admin gets every marker's ownership", async () => {
+    expect(
+      (await call("jdoe", "POST", `/markers/${ID}/transfer`, { username: "bkim" })).status,
+    ).toBe(200);
+    const { res, body } = await ownership("admin:root");
+    expect(res.status).toBe(200);
+    const byId = new Map(body!.markers.map((m) => [m.id, m]));
+    expect([...byId.keys()].sort()).toEqual([ID, "m-closed", "m-hidden"].sort());
+    expect(byId.get(ID)).toMatchObject({
+      name: "Clinic",
+      country: "KE",
+      status: "active",
+      owner: "jdoe",
+      editors: ["asmith"],
+      transfer: { to: "bkim" },
+      claims: [],
+    });
+    expect(byId.get(ID)!.transfer!.expires_at).toBeTruthy();
+    expect(byId.get("m-closed")).toMatchObject({ status: "closed", owner: "bkim", editors: [] });
+    expect(byId.get("m-hidden")).toMatchObject({
+      status: "hidden",
+      owner: "",
+      country: "UG",
+      claims: [
+        { username: "cdoe", created_at: OLD },
+        { username: "dlee", created_at: NOW_ISO },
+      ],
+    });
+    expect(byId.get("m-hidden")!.transfer).toBeUndefined();
+  });
+
+  it("Scenario: Someone who isn't an admin is refused", async () => {
+    const { res } = await ownership("jdoe");
+    expect(res.status).toBe(403);
+    expect(JSON.stringify(await res.json())).not.toContain("asmith");
+  });
+
+  it("Scenario: A visitor is refused", async () => {
+    expect((await call(undefined, "GET", "/ownership")).status).toBe(401);
+    expect((await call("bad", "GET", "/ownership")).status).toBe(401);
+  });
+
+  it("Scenario: No private details beyond ownership", async () => {
+    const res = await call("admin:root", "GET", "/ownership");
+    const raw = await res.text();
+    expect(raw).not.toContain(SECRET_EMAIL);
+    expect(raw).not.toContain("J Doe");
+    expect(raw).not.toContain("I run it");
+    expect(raw).not.toContain("email");
+  });
+
+  it("Scenario: An older sign-in is enough", async () => {
+    expect((await ownership("admin:root#60")).res.status).toBe(200);
+  });
+});

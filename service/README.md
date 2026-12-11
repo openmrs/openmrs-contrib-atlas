@@ -69,6 +69,7 @@ and are never cached.
 | `GET /api/me`                                 | anyone signed in      | Their markers, offers, claims, email and reminder switch.                   |
 | `PUT /api/me/reminders`                       | anyone signed in      | `{"on": true}` or `false`: their reminders.                                 |
 | `POST /api/me/confirm-recent`                 | anyone signed in      | Confirms their markers confirmed under 12 months ago (sent once per visit). |
+| `GET /api/ownership`                          | admin                 | Every marker that isn't deleted: owner, editors, transfer, pending claims.  |
 | `GET /api/accounts?q=`                        | anyone signed in      | Up to 10 accounts: username and name only.                                  |
 | `GET /api/accounts/:username`                 | anyone signed in      | One account's username and name, or `404`.                                  |
 | `GET /api/markers/:id`                        | editor, owner, admin  | The form's values. Private fields not to editors.                           |
@@ -117,6 +118,12 @@ decision. `GET /api/me` lists the markers a person may claim (`claimable`), thei
 `NOTICE_EMAIL`; each decision emails the claimant, whose address is looked up in Keycloak during
 the admin's request and never stored or logged. An admin setting an owner in the form declines
 that marker's pending claims. A new environment's sheet needs `npm run setup:sheet` to add the tab.
+
+`GET /api/ownership` (specs/ownership-review) answers admins only (`403` otherwise), with
+`{ markers: [{ id, name, country, status, owner, editors, transfer?: { to, expires_at }, claims:
+[{ username, created_at }] }] }` for every marker that isn't deleted. It holds no contact details,
+claim messages or emails, and needs no recent sign-in. The Ownership panel and the admin details
+card both read it.
 
 ### Emailed-link endpoints
 

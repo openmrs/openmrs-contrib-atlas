@@ -2,7 +2,9 @@ import { useEffect, useRef } from "react";
 import { countryName } from "../lib/countries.ts";
 import { lastConfirmed } from "../lib/freshness.ts";
 import { linkify } from "../lib/linkify.ts";
+import type { OwnershipEntry } from "../lib/ownership.ts";
 import type { PublicMarker } from "../lib/types.ts";
+import { AccountName } from "./AccountName.tsx";
 import { MailIcon, ShareIcon } from "./Icons.tsx";
 import { useEscape } from "./useEscape.ts";
 
@@ -33,6 +35,8 @@ interface Props {
   onShare?: () => void;
   /** Opens the Contact form, for markers that accept messages (specs/contact-relay). */
   onContact?: () => void;
+  /** Admins only: who owns and edits it (specs/ownership-review). */
+  ownership?: OwnershipEntry;
   /** Controls for those allowed to change this marker. */
   children?: React.ReactNode;
 }
@@ -45,6 +49,7 @@ export function MarkerDetails({
   backLabel = "Back to My markers",
   onShare,
   onContact,
+  ownership,
   children,
 }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -125,6 +130,29 @@ export function MarkerDetails({
             ),
           )}
         </p>
+      )}
+      {ownership && (
+        <div className="ownership-lines">
+          <p>
+            Owner: {ownership.owner ? <AccountName username={ownership.owner} /> : "none"}
+            {ownership.editors.length > 0 && (
+              <>
+                {" · Editors: "}
+                {ownership.editors.map((u, i) => (
+                  <span key={u}>
+                    {i > 0 && ", "}
+                    <AccountName username={u} />
+                  </span>
+                ))}
+              </>
+            )}
+          </p>
+          {ownership.transfer && (
+            <p>
+              Transfer offered to <AccountName username={ownership.transfer.to} />
+            </p>
+          )}
+        </div>
       )}
       {(onShare || (onContact && marker.contact)) && (
         <div className="detail-buttons">

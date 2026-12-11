@@ -18,6 +18,7 @@ import { StatsBar } from "./components/StatsBar.tsx";
 import { config } from "./config.ts";
 import { track } from "./lib/analytics.ts";
 import { savedNotice, type MarkerResult } from "./lib/api.ts";
+import { NO_QUERY, useOwnership, type OwnershipQuery } from "./lib/ownership.ts";
 import { legendEntries, palette } from "./lib/colours.ts";
 import { applyFilters, hasFilters } from "./lib/filters.ts";
 import { listsOf } from "./lib/groups.ts";
@@ -39,11 +40,20 @@ const MarkerForm = lazy(() =>
 const MyMarkers = lazy(() =>
   import("./components/MyMarkers.tsx").then((m) => ({ default: m.MyMarkers })),
 );
+const OwnershipPanel = lazy(() =>
+  import("./components/OwnershipPanel.tsx").then((m) => ({ default: m.OwnershipPanel })),
+);
 
 type Panel = "filters" | "download" | "sign-in" | "list" | SignedInPanel;
 
 /** Lists a marker can be opened from, which "<" and Backspace return to. */
-type ListPanel = "mine" | "list";
+type ListPanel = "mine" | "list" | "ownership";
+
+const BACK_LABELS: Record<ListPanel, string> = {
+  mine: "Back to My markers",
+  list: "Back to the list",
+  ownership: "Back to Ownership",
+};
 
 /** A message at the top of the map; `share` offers to share that marker (specs/marker-sharing). */
 type Notice = { text: string; share?: string };
@@ -86,6 +96,8 @@ export function App({ signInError }: { signInError?: string }) {
   const [backFocus, setBackFocus] = useState<string>();
   const [bounds, setBounds] = useState<Bounds>();
   const [sort, setSort] = useState<ListSort>(initial.sort ?? "name");
+  // The Ownership panel's search, filters and sort, kept for "Back to Ownership".
+  const [ownershipQuery, setOwnershipQuery] = useState<OwnershipQuery>(NO_QUERY);
   // Saved changes, shown at once: the published files catch up within minutes.
   const [saved, setSaved] = useState<ReadonlyMap<string, PublicMarker | null>>(new Map());
   const onSessionEnded = useCallback(
@@ -98,9 +110,17 @@ export function App({ signInError }: { signInError?: string }) {
   const endedAdmin = session.status === "anonymous" ? session.wasAdmin : undefined;
   const keepsForm = (openPanel === "add" || openPanel === "edit") && endedAdmin !== undefined;
   // A signed-in panel in a link means nothing to someone who isn't signed in.
-  const signedInPanel = openPanel === "mine" || openPanel === "add" || openPanel === "edit";
+  const signedInPanel =
+    openPanel === "mine" ||
+    openPanel === "add" ||
+    openPanel === "edit" ||
+    openPanel === "ownership";
+  // Ownership is for admins only (specs/ownership-review).
+  const notAdmin = openPanel === "ownership" && (session.status !== "signed-in" || !me?.admin);
   const panel =
-    signedInPanel && session.status === "anonymous" && !keepsForm ? undefined : openPanel;
+    (signedInPanel && session.status === "anonymous" && !keepsForm) || notAdmin
+      ? undefined
+      : openPanel;
   const formOpen = panel === "add" || panel === "edit";
   const mapRef = useRef<MapLibreMap | null>(null);
   const [map, setMap] = useState<MapLibreMap | null>(null);
@@ -160,6 +180,10 @@ export function App({ signInError }: { signInError?: string }) {
     [panel, markers, bounds, sort],
   );
   const selected = allMarkers.find((m) => m.id === selectedId);
+  // One list for the Ownership panel and the admin details card (specs/ownership-review).
+  const ownership = useOwnership(me, panel === "ownership" || Boolean(selected));
+  const selectedOwnership =
+    selected && ownership.load.state === "ready" ? ownership.load.byId.get(selected.id) : undefined;
   const shareMarker = shareFor && allMarkers.find((m) => m.id === shareFor.id);
   const closeShare = useCallback(() => setShareFor(undefined), []);
   const closeShareView = useCallback(() => setSharingView(false), []);
@@ -182,7 +206,11 @@ export function App({ signInError }: { signInError?: string }) {
       colourBy,
       filters,
       panel:
-        panel === "mine" || panel === "add" || panel === "edit" || panel === "list"
+        panel === "mine" ||
+        panel === "add" ||
+        panel === "edit" ||
+        panel === "list" ||
+        panel === "ownership"
           ? panel
           : undefined,
       sort,
@@ -260,11 +288,12 @@ export function App({ signInError }: { signInError?: string }) {
         : me.markers.find((m) => m.id === selectedId)?.role
       : undefined;
 
-  const openMine = (id: string) => {
+  /** Opens a marker from My markers or Ownership, which "<" returns to. */
+  const openSignedIn = (id: string, from: "mine" | "ownership") => {
     const marker = allMarkers.find((m) => m.id === id);
     if (marker) {
       select(marker);
-      setCameFrom({ panel: "mine", id });
+      setCameFrom({ panel: from, id });
       setBackFocus(undefined);
     } else {
       // Hidden and invalid markers aren't on the map; they open straight in the form.
@@ -494,7 +523,8 @@ export function App({ signInError }: { signInError?: string }) {
             marker={selected}
             onClose={() => setSelectedId(undefined)}
             onBack={canGoBack ? goBack : undefined}
-            backLabel={cameFrom?.panel === "list" ? "Back to the list" : "Back to My markers"}
+            backLabel={BACK_LABELS[cameFrom?.panel ?? "mine"]}
+            ownership={me?.admin ? selectedOwnership : undefined}
             onShare={() => setShareFor({ id: selected.id, source: "details" })}
             onContact={() => {
               track("contact_open", { marker_id: selected.id });
@@ -547,11 +577,23 @@ export function App({ signInError }: { signInError?: string }) {
           {panel === "mine" && me && (
             <MyMarkers
               me={me}
-              onOpen={openMine}
+              onOpen={(id) => openSignedIn(id, "mine")}
+              onOwnership={me.admin ? () => setPanel("ownership") : undefined}
               onResult={applyResult}
               onChanged={() => void refresh()}
               onAdd={() => setPanel("add")}
               onSignOut={startSignOut}
+              onClose={closePanel}
+              focusId={backFocus}
+            />
+          )}
+          {panel === "ownership" && me?.admin && (
+            <OwnershipPanel
+              load={ownership.load}
+              onRetry={ownership.retry}
+              query={ownershipQuery}
+              onQueryChange={setOwnershipQuery}
+              onOpen={(id) => openSignedIn(id, "ownership")}
               onClose={closePanel}
               focusId={backFocus}
             />

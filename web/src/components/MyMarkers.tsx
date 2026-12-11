@@ -18,6 +18,8 @@ interface Props {
   onResult: (id: string, result: MarkerResult, prompt?: boolean) => void;
   onChanged: () => void;
   onAdd: () => void;
+  /** Admins only: opens the Ownership panel (specs/ownership-review). */
+  onOwnership?: () => void;
   onSignOut: () => void;
   onClose: () => void;
   /** The marker the person came back from, whose entry gets focus. */
@@ -41,6 +43,7 @@ export function MyMarkers({
   onResult,
   onChanged,
   onAdd,
+  onOwnership,
   onSignOut,
   onClose,
   focusId,
@@ -140,6 +143,11 @@ export function MyMarkers({
         <button type="button" className="primary" onClick={onAdd}>
           Add a site
         </button>
+        {onOwnership && (
+          <button type="button" className="secondary" onClick={onOwnership}>
+            Ownership
+          </button>
+        )}
       </div>
       {error && (
         <p className="error" role="alert">

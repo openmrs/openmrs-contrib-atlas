@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { iso1A2Code } from "@rapideditor/country-coder";
 import {
   EDITABLE_FIELDS,
   MARKER_STATUSES,
@@ -37,6 +38,19 @@ import {
 } from "./core.ts";
 import { EditorBase } from "./editor-base.ts";
 import { People } from "./people.ts";
+
+/** One marker's ownership, as admins review it (specs/ownership-review). */
+export interface OwnershipEntry {
+  id: string;
+  name: string;
+  /** ISO 3166-1 alpha-2, from the coordinates; blank without them. */
+  country: string;
+  status: string;
+  owner: string;
+  editors: string[];
+  transfer?: { to: string; expires_at: string };
+  claims: { username: string; created_at: string }[];
+}
 
 /**
  * Every change to a marker, and the one entry point for callers: editors, transfers and claims
@@ -161,6 +175,43 @@ export class MarkerEditor extends EditorBase {
           }
         : {}),
     };
+  }
+
+  /**
+   * Who owns and edits every marker that isn't deleted, for admins only (specs/ownership-review).
+   * A read, so it needs no recent sign-in. No contact details, claim messages or emails.
+   */
+  async ownership(person: Person) {
+    if (!person.admin) throw forbidden();
+    const tabs = await this.tabs();
+    const claims = tabs.pendingClaims();
+    const markers: OwnershipEntry[] = [];
+    for (const marker of tabs.markers) {
+      const id = text(marker.cells.id);
+      const status = text(marker.cells.status);
+      if (!id || status === "deleted") continue;
+      const priv = tabs.privateOf(id);
+      const offer = this.openOffer(tabs, id);
+      const latitude = Number(marker.cells.latitude);
+      const longitude = Number(marker.cells.longitude);
+      const country =
+        Number.isFinite(latitude) && Number.isFinite(longitude) && text(marker.cells.latitude)
+          ? (iso1A2Code([longitude, latitude]) ?? "")
+          : "";
+      markers.push({
+        id,
+        name: text(marker.cells.name),
+        country,
+        status,
+        owner: priv?.owner ?? "",
+        editors: priv?.editors ?? [],
+        ...(offer ? { transfer: { to: offer.to, expires_at: offer.expires_at } } : {}),
+        claims: claims
+          .filter((c) => c.marker_id === id)
+          .map((c) => ({ username: c.username, created_at: c.created_at })),
+      });
+    }
+    return { markers };
   }
 
   /** The form's starting values. Private values only for those entitled to them. */
