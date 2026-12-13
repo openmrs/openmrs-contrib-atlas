@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import type { Page } from "@playwright/test";
 import { STATIC_DIR, expect, ids, mapIdle, stat, test } from "./fixtures.ts";
 
 test.describe("Map loads quickly with all markers", () => {
@@ -283,6 +284,33 @@ test.describe("Search", () => {
         ),
       )
       .toBe(true);
+  });
+});
+
+test.describe("The selected marker stands out", () => {
+  /** The markers the selected-marker layers draw: the pin, and the count on a multi-site pin. */
+  const drawn = (page: Page) =>
+    page.evaluate(() => {
+      const ids = (layer: string) =>
+        window.atlasMap!.queryRenderedFeatures({ layers: [layer] }).map((f) => f.properties.id);
+      return { pin: ids("selected"), count: ids("selected-count") };
+    });
+
+  test("draws only the selected marker, with its count, until it is closed", async ({ page }) => {
+    await page.goto(`/?marker=${ids.kampala}&map=9/0.3476/32.5825`);
+    await mapIdle(page);
+    await expect(page.getByRole("heading", { name: "Kampala Rollout" })).toBeVisible();
+    // Kampala has 50 sites, so its larger pin keeps the count.
+    await expect.poll(() => drawn(page)).toEqual({ pin: [ids.kampala], count: [ids.kampala] });
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect.poll(() => drawn(page)).toEqual({ pin: [], count: [] });
+  });
+
+  test("shows no count on a single-site marker", async ({ page }) => {
+    await page.goto(`/?marker=${ids.makerere}&map=12/0.3349/32.5677`);
+    await mapIdle(page);
+    await expect(page.getByRole("heading", { name: "Makerere Research Clinic" })).toBeVisible();
+    await expect.poll(() => drawn(page)).toEqual({ pin: [ids.makerere], count: [] });
   });
 });
 

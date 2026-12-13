@@ -6,7 +6,7 @@ import type {
 import { colourOf } from "../lib/colours.ts";
 import { opacityFor } from "../lib/freshness.ts";
 import type { ColourBy, PublicMarker } from "../lib/types.ts";
-import { HEAD_HEIGHT, SELECTED_PIN, dotPrefix, plainPrefix } from "./pins.ts";
+import { HEAD_HEIGHT, SELECTED_BELOW, SELECTED_PREFIX, dotPrefix, plainPrefix } from "./pins.ts";
 
 export const SOURCE = "markers";
 export const LAYERS = {
@@ -15,7 +15,11 @@ export const LAYERS = {
   markers: "markers",
   markerCount: "marker-count",
   selected: "selected",
+  selectedCount: "selected-count",
 } as const;
+
+/** The layers that show only the selected marker: their filter is set to its id. */
+export const SELECTED_LAYERS = [LAYERS.selected, LAYERS.selectedCount];
 
 /** A fraction of a pixel: only markers that can't be told apart at this zoom are merged. */
 const CLUSTER_RADIUS = 0.25;
@@ -108,6 +112,10 @@ const countLayout = {
   "text-ignore-placement": true,
 } as const;
 
+/** How much larger the selected marker is drawn than its pin on the map. */
+const SELECTED_SCALE = 1.3;
+const noMarker: ExpressionSpecification = ["==", ["get", "id"], ""];
+
 export const layerSpecs: SymbolLayerSpecification[] = [
   {
     id: LAYERS.clusters,
@@ -166,11 +174,37 @@ export const layerSpecs: SymbolLayerSpecification[] = [
     // White wouldn't read on a closed site's pale grey.
     paint: { "text-color": ["case", isClosed, "#3D4852", "#FFFFFF"] },
   },
+  // The selected marker, larger and in a ring, above every other pin (filters set by AtlasMap).
   {
     id: LAYERS.selected,
     type: "symbol",
     source: SOURCE,
-    filter: ["==", ["get", "id"], ""],
-    layout: { ...pinLayout, "icon-image": SELECTED_PIN, "icon-size": markerSize },
+    filter: noMarker,
+    layout: {
+      ...pinLayout,
+      "icon-image": [
+        "concat",
+        SELECTED_PREFIX,
+        ["case", isMulti, "plain-", "dot-"],
+        ["get", "colour"],
+      ] as ExpressionSpecification,
+      "icon-size": ["*", markerSize, SELECTED_SCALE],
+      // The image has room below the tip for the ring; this puts the tip on the marker.
+      "icon-offset": [0, SELECTED_BELOW],
+    },
+  },
+  {
+    id: LAYERS.selectedCount,
+    type: "symbol",
+    source: SOURCE,
+    filter: noMarker,
+    layout: {
+      ...countLayout,
+      // In the text, not the filter, which AtlasMap replaces with the selected marker's id.
+      "text-field": ["case", isMulti, ["to-string", ["get", "sites"]], ""],
+      "text-size": 13,
+      "text-offset": countOffset(MULTI_SIZE * SELECTED_SCALE, 13),
+    },
+    paint: { "text-color": ["case", isClosed, "#3D4852", "#FFFFFF"] },
   },
 ];

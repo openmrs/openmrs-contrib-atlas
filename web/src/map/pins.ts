@@ -12,16 +12,17 @@ export const HEAD_HEIGHT = HEIGHT - HEAD_Y;
 
 const DOT = "pin-dot-";
 const PLAIN = "pin-plain-";
-export const SELECTED_PIN = "pin-selected";
 export const dotPrefix = DOT;
 export const plainPrefix = PLAIN;
 
-function drawPin(fill: string | null, stroke: string, strokeWidth: number, dot: boolean) {
-  const canvas = document.createElement("canvas");
-  canvas.width = WIDTH * RATIO;
-  canvas.height = HEIGHT * RATIO;
-  const ctx = canvas.getContext("2d")!;
-  ctx.scale(RATIO, RATIO);
+/** `pin-selected-<dot|plain>-<colour>`: the selected marker's pin, in its own colour. */
+export const SELECTED_PREFIX = "pin-selected-";
+/** Room around a selected pin for its halo, and below its tip for the ring on the ground. */
+const SELECTED_PAD = 4;
+export const SELECTED_BELOW = 6;
+
+/** The pin's outline, with its tip at the bottom centre of a WIDTH x HEIGHT box. */
+function pinPath(ctx: CanvasRenderingContext2D) {
   const cx = WIDTH / 2;
   const r = HEAD_RADIUS;
   ctx.beginPath();
@@ -30,10 +31,18 @@ function drawPin(fill: string | null, stroke: string, strokeWidth: number, dot: 
   ctx.arc(cx, HEAD_Y, r, Math.PI, 0);
   ctx.bezierCurveTo(cx + r, HEAD_Y + 7, cx + 3, HEIGHT - 8, cx, HEIGHT - 1);
   ctx.closePath();
-  if (fill) {
-    ctx.fillStyle = fill;
-    ctx.fill();
-  }
+}
+
+function drawPin(fill: string, stroke: string, strokeWidth: number, dot: boolean) {
+  const canvas = document.createElement("canvas");
+  canvas.width = WIDTH * RATIO;
+  canvas.height = HEIGHT * RATIO;
+  const ctx = canvas.getContext("2d")!;
+  ctx.scale(RATIO, RATIO);
+  const cx = WIDTH / 2;
+  pinPath(ctx);
+  ctx.fillStyle = fill;
+  ctx.fill();
   ctx.lineWidth = strokeWidth;
   ctx.strokeStyle = stroke;
   ctx.stroke();
@@ -46,8 +55,53 @@ function drawPin(fill: string | null, stroke: string, strokeWidth: number, dot: 
   return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
+/**
+ * The selected marker's pin: its own colour, a dark outline inside a white halo so it reads on
+ * any base map, standing in a ring on the ground at its location. The canvas has room for the
+ * halo on every side and for the ring below the tip; the layer's icon-offset puts the tip back on
+ * the marker.
+ */
+function drawSelected(fill: string, dot: boolean) {
+  const width = WIDTH + 2 * SELECTED_PAD;
+  const height = HEIGHT + SELECTED_PAD + SELECTED_BELOW;
+  const canvas = document.createElement("canvas");
+  canvas.width = width * RATIO;
+  canvas.height = height * RATIO;
+  const ctx = canvas.getContext("2d")!;
+  ctx.scale(RATIO, RATIO);
+  ctx.translate(SELECTED_PAD, SELECTED_PAD);
+  const cx = WIDTH / 2;
+  ctx.beginPath();
+  ctx.ellipse(cx, HEIGHT - 1, 11, 4.5, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(17, 17, 17, 0.18)";
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#111111";
+  ctx.stroke();
+  pinPath(ctx);
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = "#FFFFFF";
+  ctx.stroke();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = "#111111";
+  ctx.stroke();
+  if (dot) {
+    ctx.beginPath();
+    ctx.arc(cx, HEAD_Y, 3.5, 0, Math.PI * 2);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fill();
+  }
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
+}
+
 function pinFor(id: string) {
-  if (id === SELECTED_PIN) return drawPin(null, "#111111", 2.5, false);
+  if (id.startsWith(SELECTED_PREFIX)) {
+    const [kind, ...colour] = id.slice(SELECTED_PREFIX.length).split("-");
+    return drawSelected(colour.join("-"), kind === "dot");
+  }
   if (id.startsWith(DOT)) return drawPin(id.slice(DOT.length), "#FFFFFF", 1.5, true);
   if (id.startsWith(PLAIN)) return drawPin(id.slice(PLAIN.length), "#FFFFFF", 1.5, false);
   return null;

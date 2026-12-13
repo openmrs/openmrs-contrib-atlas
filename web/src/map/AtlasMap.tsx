@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 import { config } from "../config.ts";
 import type { Bounds } from "../lib/list.ts";
 import type { MapView } from "../lib/types.ts";
-import { LAYERS, SOURCE, layerSpecs, sourceSpec } from "./layers.ts";
+import { LAYERS, SELECTED_LAYERS, SOURCE, layerSpecs, sourceSpec } from "./layers.ts";
 import { installPins } from "./pins.ts";
 import { allowWorldView, worldView } from "./worldView.ts";
 
@@ -144,7 +144,7 @@ function boundsOf(map: MapLibreMap): Bounds {
 }
 
 function highlight(map: MapLibreMap, id: string | undefined) {
-  map.setFilter(LAYERS.selected, ["==", ["get", "id"], id ?? ""]);
+  for (const layer of SELECTED_LAYERS) map.setFilter(layer, ["==", ["get", "id"], id ?? ""]);
 }
 
 /**
