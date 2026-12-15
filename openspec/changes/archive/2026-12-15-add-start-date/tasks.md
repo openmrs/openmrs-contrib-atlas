@@ -79,7 +79,7 @@
   - `started_at` sits just before `created_at`, formatted as plain text;
   - a few existing rows keep their values under the right headers;
   - a publish succeeds.
-- [ ] 5.4 On staging:
+- [x] 5.4 On staging:
   - add a start date to a marker through the website;
   - check it appears in `atlas.json`, the CSV and the details;
   - check the Date sort and My markers.
