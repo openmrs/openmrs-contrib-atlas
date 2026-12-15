@@ -74,8 +74,8 @@
 ## 5. Integration
 
 - [x] 5.1 Run `npm test`, `npm run typecheck`, `npx eslint web service shared` and `openspec validate add-start-date --strict`, and verify they all pass.
-- [ ] 5.2 Push to `main`. When CI has passed, update staging on `gode` and check that `/health` reports the new commit.
-- [ ] 5.3 Run `setup:sheet --dry-run` against the staging sheet (service key from `.env`). Then run it for real and check that:
+- [x] 5.2 Push to `main`. When CI has passed, update staging on `gode` and check that `/health` reports the new commit.
+- [x] 5.3 Run `setup:sheet --dry-run` against the staging sheet (service key from `.env`). Then run it for real and check that:
   - `started_at` sits just before `created_at`, formatted as plain text;
   - a few existing rows keep their values under the right headers;
   - a publish succeeds.

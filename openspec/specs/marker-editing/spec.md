@@ -29,7 +29,7 @@ Any signed-in person SHALL be able to add a marker by choosing a location and co
 - **THEN** the latitude and longitude labels each fit on one line and their fields line up, under a "Location (required)" heading
 
 ### Requirement: Optional marker fields
-The form SHALL offer organisation, website, logo, notes, distribution, OpenMRS version, site count, contact name, contact email and whether to accept messages, and SHALL explain that contact details are not published. Distribution and version SHALL each be a list value or "Other" with free text of at most 30 characters for a distribution or 12 for a version, which the service enforces. Text matching a list entry ignoring case SHALL be saved as that entry, and blank text as `Other`.
+The form SHALL offer organisation, website, logo, notes, start date, distribution, OpenMRS version, site count, contact name, contact email and whether to accept messages, and SHALL explain that contact details are not published. Distribution and version SHALL each be a list value or "Other" with free text of at most 30 characters for a distribution or 12 for a version, which the service enforces. Text matching a list entry ignoring case SHALL be saved as that entry, and blank text as `Other`.
 
 #### Scenario: Pick lists
 - **WHEN** a person opens the form
@@ -392,3 +392,30 @@ The marker form SHALL show the organisation field next to the site's name, with 
 #### Scenario: Adding a marker
 - **WHEN** a person opens the form to add a marker
 - **THEN** the organisation field follows the name, with its hint, and the marker can be saved without it
+
+### Requirement: Start date on the form
+The form SHALL offer a Start date as a year box followed by a month menu, which starts blank ("—") and is enabled only once a valid year is entered. Clearing the year SHALL clear the month. The form and the service SHALL apply the `started_at` rules from marker-data, and the form SHALL say the start date is when the site began using OpenMRS, which may differ from when it was added to the Atlas.
+
+#### Scenario: Year only
+- **WHEN** a person enters 2019, leaves the month blank and saves
+- **THEN** the marker's `started_at` is `2019`
+
+#### Scenario: Year and month
+- **WHEN** a person enters 2019, chooses March and saves
+- **THEN** the marker's `started_at` is `2019-03`
+
+#### Scenario: Month waits for a year
+- **WHEN** the year box is empty or holds 1998
+- **THEN** the month menu is disabled
+
+#### Scenario: Clearing the start date
+- **WHEN** a person clears the year of a marker started in March 2019 and saves
+- **THEN** the marker's `started_at` is blank
+
+#### Scenario: Future date refused
+- **WHEN** a request saves a `started_at` later than the current month
+- **THEN** nothing is written and the form says the start date can't be in the future
+
+#### Scenario: Editing a marker with a start date
+- **WHEN** a person edits a marker whose `started_at` is `2019-03`
+- **THEN** the form shows 2019 with March chosen

@@ -87,6 +87,14 @@ A publish SHALL produce `atlas.json` containing the generation time, the `types`
 - **WHEN** a marker is at latitude -1.29, longitude 36.82
 - **THEN** its published `country` is `KE`
 
+#### Scenario: Start date published
+- **WHEN** a marker's `started_at` is `2019-03`
+- **THEN** `atlas.json` and the GeoJSON give its `started_at` as `2019-03`, and the CSV has a `started_at` column, just before `created_at`, holding `2019-03`
+
+#### Scenario: No start date
+- **WHEN** a marker has no `started_at`
+- **THEN** `atlas.json` and the GeoJSON leave `started_at` out, and its CSV `started_at` cell is empty
+
 ### Requirement: Publish after Atlas edits
 Each change to public marker data through the Atlas SHALL be published before the service reports it finished, unless a publish is refused or fails. Changes made close together SHALL share a publish rather than wait in turn.
 

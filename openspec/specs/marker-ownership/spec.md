@@ -97,7 +97,7 @@ An owner SHALL be able to offer ownership to one existing, enabled OpenMRS ID at
 - **THEN** the offer is cancelled
 
 ### Requirement: My markers
-A signed-in person SHALL be able to list every marker they own or edit, with their role, its status and when it was last confirmed, along with offers awaiting their answer and their own pending claims. Admins SHALL also see every pending claim. Each entry SHALL open that marker's details, and hidden or invalid markers SHALL still be listed. It SHALL show the email reminders go to and let the person turn reminders off and on.
+A signed-in person SHALL be able to list every marker they own or edit, with their role, its status and its date ("Since" or "Added to Atlas", as in the marker details), along with offers awaiting their answer and their own pending claims. Admins SHALL also see every pending claim. Each entry SHALL open that marker's details, and hidden or invalid markers SHALL still be listed. It SHALL show the email reminders go to and let the person turn reminders off and on.
 
 #### Scenario: Owner and editor
 - **WHEN** a person who owns two markers and edits one opens My markers
@@ -135,16 +135,20 @@ A signed-in person SHALL be able to list every marker they own or edit, with the
 - **WHEN** a person who unsubscribed opens My markers and turns reminders on
 - **THEN** they are removed from `unsubscribed` and get reminders when their markers are next due
 
+#### Scenario: Dates in My markers
+- **WHEN** a person owns one marker started in 2016 and one with no start date, added in November 2012
+- **THEN** the entries show "Since 2016" and "Added to Atlas November 2012", and neither shows when it was last confirmed
+
 ### Requirement: Update from My markers
-Each `active` marker confirmed 12 or more months ago, or never, SHALL show an "Update" link that confirms it in one click, exactly as "Still current" does, and then shows its new last-confirmed date. Markers confirmed less than 12 months ago, and closed or hidden markers, SHALL NOT show the link.
+Each `active` marker confirmed 12 or more months ago, or never, SHALL show "Needs confirming" with an "Update" link that confirms it in one click, exactly as "Still current" does. Once confirmed, the note and the link SHALL disappear. Markers confirmed less than 12 months ago, and closed or hidden markers, SHALL show neither.
 
 #### Scenario: Update an old marker
 - **WHEN** an owner presses "Update" beside a marker last confirmed 20 months ago
-- **THEN** its `confirmed_at` becomes the current time, the entry shows it was confirmed this month, and the link disappears
+- **THEN** its `confirmed_at` becomes the current time, and "Needs confirming" and the link disappear from its entry
 
 #### Scenario: Recent marker
 - **WHEN** an owner's marker was confirmed 2 months ago
-- **THEN** its entry in My markers shows no "Update" link
+- **THEN** its entry in My markers shows neither "Needs confirming" nor an "Update" link
 
 ### Requirement: Back to My markers
 A marker opened from My markers SHALL show a back control before its name that returns to My markers, scrolled to where the person left it and with focus on that marker's entry.
