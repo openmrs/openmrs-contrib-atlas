@@ -11,6 +11,7 @@ import {
   isUsername,
   normaliseUsername,
   parseLookups,
+  parseStartDate,
   text,
   toRawRows,
   type Cell,
@@ -247,6 +248,10 @@ export function cleanFields(fields: Record<string, Cell>): Record<string, Cell> 
     Object.entries(fields).map(([field, value]) => {
       if (NUMERIC.has(field) && text(value) !== "" && Number.isFinite(Number(value))) {
         return [field, Number(value)];
+      }
+      // Saved as text, `YYYY` or `YYYY-MM`; an invalid value is left for validation to report.
+      if (field === "started_at" && typeof value === "string") {
+        return [field, parseStartDate(value) ?? value];
       }
       return [field, value ?? ""];
     }),

@@ -747,6 +747,15 @@ describe("My markers", () => {
     expect(result).toMatchObject({ username: "root", admin: true, markers: [] });
   });
 
+  it("Scenario: Dates in My markers (start date and date added)", async () => {
+    expect((await me("jdoe")).markers[0]).toMatchObject({
+      created_at: new Date(OLD).toISOString(),
+    });
+    expect((await me("jdoe")).markers[0]).not.toHaveProperty("started_at");
+    sheet.setMarker("started_at", 2016);
+    expect((await me("jdoe")).markers[0]).toMatchObject({ started_at: "2016" });
+  });
+
   it("Scenario: Marker failing validation", async () => {
     sheet.setMarker("type", "Hospital");
     expect((await me("jdoe")).markers[0]?.problems).toEqual(["unknown type: Hospital"]);
@@ -1143,6 +1152,70 @@ describe("Turning messages on (specs/marker-editing, specs/contact-relay)", () =
     });
     expect(res.status).toBe(201);
     expect(sheet.marker("contact", 2)).toBe("yes");
+  });
+});
+
+// specs/marker-editing, "Start date on the form"
+describe("Start date on the form", () => {
+  it("Scenario: Year and month", async () => {
+    const res = await edit("jdoe", { fields: { started_at: "2019-03" } });
+    expect(res.status).toBe(200);
+    expect(sheet.marker("started_at")).toBe("2019-03");
+    expect(((await res.json()) as { marker: { started_at?: string } }).marker.started_at).toBe(
+      "2019-03",
+    );
+    expect(sheet.lastChange().fields).toEqual(["started_at"]);
+    expect(sheet.marker("confirmed_at")).toBe(NOW_ISO);
+  });
+
+  it("Scenario: Year only", async () => {
+    expect((await edit("jdoe", { fields: { started_at: " 2019 " } })).status).toBe(200);
+    expect(sheet.marker("started_at")).toBe("2019");
+  });
+
+  it("Scenario: Clearing the start date", async () => {
+    sheet.setMarker("started_at", "2019-03");
+    expect((await edit("jdoe", { fields: { started_at: "" } })).status).toBe(200);
+    expect(sheet.marker("started_at")).toBe("");
+  });
+
+  it("Scenario: Future date refused", async () => {
+    const res = await edit("jdoe", { fields: { started_at: "2099-01" } });
+    expect(res.status).toBe(422);
+    expect(((await res.json()) as { errors: unknown[] }).errors).toContainEqual({
+      field: "started_at",
+      reason: "started_at must be a year from 2004, or a year and month, not in the future",
+    });
+    expect(sheet.marker("started_at")).toBe("");
+    expect(sheet.marker("updated_at")).toBe(OLD);
+  });
+
+  it("Scenario: Editing a marker with a start date", async () => {
+    // Typed into the sheet before the column was text: Sheets stored the number 2019.
+    sheet.setMarker("started_at", 2019);
+    const res = await call("jdoe", "GET", `/markers/${ID}`);
+    expect(((await res.json()) as { fields: { started_at: string } }).fields.started_at).toBe(
+      "2019",
+    );
+  });
+
+  it("can add a marker with a start date", async () => {
+    const res = await call("jdoe", "POST", "/markers", {
+      fields: { name: "New", latitude: 1, longitude: 2, type: "Clinical", started_at: "2016" },
+    });
+    expect(res.status).toBe(201);
+    expect(sheet.marker("started_at", 2)).toBe("2016");
+  });
+
+  it("refuses a start date in a sheet without the started_at column", async () => {
+    const at = sheet.tabs.markers![0]!.indexOf("started_at");
+    sheet.tabs.markers = sheet.tabs.markers!.map((row) => row.filter((_, i) => i !== at));
+    expect((await edit("jdoe", { fields: { started_at: "2019" } })).status).toBe(503);
+    expect((await edit("jdoe", { fields: { notes: "x", started_at: "" } })).status).toBe(200);
+    const added = await call("jdoe", "POST", "/markers", {
+      fields: { name: "New", latitude: 1, longitude: 2, type: "Clinical", started_at: "" },
+    });
+    expect(added.status).toBe(201);
   });
 });
 

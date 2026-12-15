@@ -12,6 +12,7 @@ import {
   type MarkerResult,
 } from "../lib/api.ts";
 import { searchPlaces, type Place } from "../lib/places.ts";
+import { FIRST_START_YEAR, MONTH_NAMES, joinStartDate, validStartYear } from "../lib/startDate.ts";
 import { rememberPending, takePending } from "../auth/pending.ts";
 import { AccountPicker } from "./AccountPicker.tsx";
 import { SharingControls } from "./SharingControls.tsx";
@@ -29,6 +30,7 @@ const LABELS: Record<string, string> = {
   url: "Website",
   logo_url: "Logo",
   notes: "Notes",
+  started_at: "Start date",
   contact_name: "Contact name",
   contact_email: "Contact email",
   owner: "Owner",
@@ -37,6 +39,9 @@ const LABELS: Record<string, string> = {
 
 /** The service words reasons by column; people read them by the form's labels. */
 function friendly(error: FieldError): string {
+  if (error.field === "started_at") {
+    return `Start date must be a year from ${FIRST_START_YEAR}, with a month if known, and can't be in the future.`;
+  }
   const label = LABELS[error.field];
   return label ? error.reason.replace(new RegExp(`\\b${error.field}\\b`), label) : error.reason;
 }
@@ -57,6 +62,9 @@ const EMPTY: Values = {
   url: "",
   logo_url: "",
   notes: "",
+  started_at: "",
+  started_year: "",
+  started_month: "",
   contact_name: "",
   contact_email: "",
   contact: "",
@@ -125,6 +133,7 @@ const FIELDS = [
   "url",
   "logo_url",
   "notes",
+  "started_at",
 ] as const;
 
 /** What the map already knows: shown, locked, while the rest of the form loads. */
@@ -132,7 +141,7 @@ function previewValues(marker: PublicMarker): Values {
   const values: Values = { ...EMPTY, status: marker.status };
   const known = marker as unknown as Record<string, unknown>;
   for (const field of FIELDS) values[field] = String(known[field] ?? "");
-  return values;
+  return splitStartDate(values);
 }
 
 function toValues(form: FormData_): Values {
@@ -140,7 +149,13 @@ function toValues(form: FormData_): Values {
   for (const [field, value] of Object.entries(form.fields)) values[field] = String(value ?? "");
   if (form.contact) Object.assign(values, form.contact);
   values.owner = form.owner ?? "";
-  return values;
+  return splitStartDate(values);
+}
+
+/** The form edits a start date as a year box and a month menu (specs/marker-editing). */
+function splitStartDate(values: Values): Values {
+  const [year = "", month = ""] = (values.started_at ?? "").split("-");
+  return { ...values, started_year: year, started_month: month };
 }
 
 interface Props {
@@ -388,6 +403,7 @@ export function MarkerForm({
     setMessage(undefined);
     setConflict(false);
     const fields = Object.fromEntries(FIELDS.map((f) => [f, values[f] ?? ""]));
+    fields.started_at = joinStartDate(values.started_year ?? "", values.started_month ?? "");
     const contact = canContact
       ? {
           contact_name: values.contact_name,
@@ -472,6 +488,69 @@ export function MarkerForm({
           </span>
         ))}
       </label>
+    );
+  }
+
+  function startDateField() {
+    const fieldErrors = errorFor("started_at");
+    const year = values.started_year ?? "";
+    const yearOk = validStartYear(year.trim());
+    const now = new Date();
+    const thisYear = String(now.getFullYear()) === year.trim();
+    return (
+      <fieldset className="start-date">
+        <legend>{LABELS.started_at}</legend>
+        <p className="hint" id="hint-started_at">
+          When this site began using OpenMRS, which may be before it was added to the Atlas. Leave
+          blank if unknown.
+        </p>
+        <div className="coordinates">
+          <label>
+            Year
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              placeholder="YYYY"
+              value={year}
+              aria-invalid={fieldErrors.length > 0}
+              aria-describedby="hint-started_at"
+              onChange={(e) => {
+                const next = e.target.value;
+                setValues((v) => ({
+                  ...v,
+                  started_year: next,
+                  ...(next.trim() === "" ? { started_month: "" } : {}),
+                }));
+              }}
+            />
+          </label>
+          <label>
+            Month
+            <select
+              value={yearOk ? (values.started_month ?? "") : ""}
+              disabled={!yearOk}
+              onChange={(e) => set("started_month", e.target.value)}
+            >
+              <option value="">—</option>
+              {MONTH_NAMES.map((name, i) => (
+                <option
+                  key={name}
+                  value={String(i + 1).padStart(2, "0")}
+                  disabled={thisYear && i > now.getMonth()}
+                >
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {fieldErrors.map((reason) => (
+          <span key={reason} className="error">
+            {reason}
+          </span>
+        ))}
+      </fieldset>
     );
   }
 
@@ -774,6 +853,8 @@ export function MarkerForm({
                   </span>
                 ))}
               </label>
+
+              {startDateField()}
 
               {canContact && (
                 <fieldset>

@@ -32,7 +32,7 @@ describe("MarkerDetails", () => {
       "https://example.org",
     );
     expect(screen.getByText("Open weekdays")).toBeTruthy();
-    expect(screen.getByText("June 2025")).toBeTruthy();
+    expect(screen.getByText("Last confirmed June 2025")).toBeTruthy();
     expect(container.querySelector("img")).toBeNull();
     expect(screen.queryByText("Distribution")).toBeNull();
   });

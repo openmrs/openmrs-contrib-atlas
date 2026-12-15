@@ -391,6 +391,25 @@ test.describe("Edit a marker", () => {
     });
   });
 
+  // specs/marker-editing, "Start date on the form"
+  test("Scenario: Month waits for a year, then Year and month", async ({ page }) => {
+    const state = await stubApi(page);
+    await signedIn(page);
+    await page.goto(openKampala);
+    await page.getByRole("button", { name: "Edit" }).click();
+    const month = page.getByRole("combobox", { name: "Month" });
+    await expect(month).toBeDisabled();
+    await page.getByRole("textbox", { name: "Year" }).fill("2019");
+    await expect(month).toBeEnabled();
+    await month.selectOption("March");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("heading", { name: "Renamed Rollout" })).toBeVisible();
+    expect(state.requests[0]).toMatchObject({
+      method: "PATCH",
+      body: { fields: { started_at: "2019-03" } },
+    });
+  });
+
   test("Scenario: After saving", async ({ page }) => {
     await stubApi(page);
     await signedIn(page);
@@ -935,6 +954,7 @@ test.describe("My markers", () => {
         name: "Kampala Rollout",
         role: "editor",
         status: "active",
+        started_at: "2016",
         confirmed_at: "2025-06-01T00:00:00.000Z",
       },
       {
@@ -961,7 +981,7 @@ test.describe("My markers", () => {
     await signedIn(page, "asmith");
     await page.goto("/?panel=mine");
     const panel = page.getByRole("complementary", { name: "My markers" });
-    await expect(panel.getByText("Editor. Last confirmed June 2025.")).toBeVisible();
+    await expect(panel.getByText("Editor. Since 2016.")).toBeVisible();
     await expect(panel.getByText("Owner, closed.")).toBeVisible();
     await expect(panel.getByText("Needs fixing: unknown type: Hospital")).toBeVisible();
     await panel.getByRole("button", { name: "Kampala Rollout", exact: true }).click();
@@ -1057,8 +1077,8 @@ test.describe("My markers", () => {
       method: "POST",
       path: `/markers/${ids.kampala}/confirm`,
     });
-    await expect(panel.getByText("Last confirmed November 2026.")).toBeVisible();
     await expect(panel.getByRole("button", { name: /still current/ })).toHaveCount(0);
+    await expect(panel.getByText("Needs confirming")).toHaveCount(0);
   });
 
   test("Scenario: Recent marker", async ({ page }) => {
@@ -1072,6 +1092,7 @@ test.describe("My markers", () => {
             name: "Kampala Rollout",
             role: "owner",
             status: "active",
+            created_at: "2012-11-12T00:00:00.000Z",
             confirmed_at: "2026-09-01T00:00:00.000Z",
           },
         ],
@@ -1081,7 +1102,8 @@ test.describe("My markers", () => {
     await signedIn(page);
     await page.goto("/?panel=mine");
     const panel = page.getByRole("complementary", { name: "My markers" });
-    await expect(panel.getByText("Last confirmed September 2026.")).toBeVisible();
+    await expect(panel.getByText("Owner. Added to Atlas November 2012.")).toBeVisible();
+    await expect(panel.getByText("Needs confirming")).toHaveCount(0);
     await expect(panel.getByRole("button", { name: /still current/ })).toHaveCount(0);
   });
 

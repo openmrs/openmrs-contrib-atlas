@@ -64,6 +64,31 @@ describe("sortMarkers", () => {
     expect(names(sortMarkers(list, "confirmed"))).toEqual(["Alpha", "Delta", "beta", "Gamma"]);
   });
 
+  it("Scenario: Sort by date (oldest first, start date else date added)", () => {
+    const dated = [
+      m({ name: "March 2019", started_at: "2019-03", created_at: "2010-01-01T00:00:00Z" }),
+      m({ name: "2016", started_at: "2016" }),
+      m({ name: "Added Nov 2012", created_at: "2012-11-12T00:00:00Z" }),
+      m({ name: "Undated" }),
+    ];
+    expect(names(sortMarkers(dated, "date"))).toEqual([
+      "Added Nov 2012",
+      "2016",
+      "March 2019",
+      "Undated",
+    ]);
+  });
+
+  it("Scenario: Year alone before a month in that year", () => {
+    const dated = [m({ name: "a", started_at: "2019-03" }), m({ name: "b", started_at: "2019" })];
+    expect(names(sortMarkers(dated, "date"))).toEqual(["b", "a"]);
+  });
+
+  it("breaks date ties by name", () => {
+    const dated = [m({ name: "b", started_at: "2019" }), m({ name: "a", started_at: "2019" })];
+    expect(names(sortMarkers(dated, "date"))).toEqual(["a", "b"]);
+  });
+
   it("leaves the input in place", () => {
     sortMarkers(list, "sites");
     expect(list[0]!.name).toBe("beta");
@@ -76,18 +101,29 @@ describe("entryMeta", () => {
       name: "Kampala Rollout",
       country: "UG",
       site_count: 12,
+      started_at: "2019-03",
       confirmed_at: "2026-03-15T00:00:00Z",
     });
-    expect(entryMeta(marker)).toBe("Uganda · Clinical · 12 sites · Mar 2026");
+    expect(entryMeta(marker)).toBe("Uganda · Clinical · 12 sites · Mar 2019");
+  });
+
+  it("Scenario: Entry with a start year only", () => {
+    expect(entryMeta(m({ name: "x", country: "KE", type: "Research", started_at: "2016" }))).toBe(
+      "Kenya · Research · 2016",
+    );
+  });
+
+  it("Scenario: Entry without a start date", () => {
+    const marker = m({
+      name: "x",
+      country: "HT",
+      created_at: "2012-11-12T00:00:00Z",
+      confirmed_at: "2026-03-15T00:00:00Z",
+    });
+    expect(entryMeta(marker)).toBe("Haiti · Clinical · Nov 2012");
   });
 
   it("leaves out blanks and a single site", () => {
     expect(entryMeta(m({ name: "x", site_count: 1 }))).toBe("Clinical");
-  });
-
-  it("falls back to the last update when never confirmed", () => {
-    expect(entryMeta(m({ name: "x", updated_at: "2024-07-02T00:00:00Z" }))).toBe(
-      "Clinical · Jul 2024",
-    );
   });
 });

@@ -8,7 +8,9 @@ import {
   withdrawClaim,
   type Me,
   type MarkerResult,
+  type MyMarker,
 } from "../lib/api.ts";
+import { siteDate } from "../lib/startDate.ts";
 import { useEscape } from "./useEscape.ts";
 
 interface Props {
@@ -26,14 +28,10 @@ interface Props {
   focusId?: string;
 }
 
-const monthYear = new Intl.DateTimeFormat("en", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
-
-function lastConfirmedLabel(iso: string): string {
-  return iso ? `Last confirmed ${monthYear.format(new Date(iso))}.` : "Never confirmed.";
+/** "Since 2016." or "Added to Atlas November 2012." (specs/marker-ownership). */
+function dateLine(marker: MyMarker): string {
+  const dated = siteDate(marker);
+  return dated ? `${dated.label}.` : "";
 }
 
 /** Everything a person owns or edits, and the offers waiting for their answer. */
@@ -221,11 +219,11 @@ export function MyMarkers({
               </button>
               <p className="hint">
                 {marker.role === "owner" ? "Owner" : "Editor"}
-                {marker.status !== "active" ? `, ${marker.status}` : ""}.{" "}
-                {lastConfirmedLabel(marker.confirmed_at)}
+                {marker.status !== "active" ? `, ${marker.status}` : ""}. {dateLine(marker)}
                 {marker.status === "active" && needsConfirming(marker.confirmed_at, new Date()) && (
                   <>
                     {" "}
+                    <span className="needs-confirming">Needs confirming</span>{" "}
                     <button
                       type="button"
                       className="link"

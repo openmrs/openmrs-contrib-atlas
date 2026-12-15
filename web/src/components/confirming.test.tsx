@@ -137,6 +137,42 @@ describe("My markers: Update", () => {
     expect(screen.queryByRole("button", { name: /still current/ })).toBeNull();
   });
 
+  it("Scenario: Update an old marker (the note goes once confirmed)", () => {
+    const { rerender } = mine(me([marker("a", monthsAgo(20))]));
+    expect(screen.getByText("Needs confirming")).toBeTruthy();
+    rerender(
+      <MyMarkers
+        me={me([marker("a", monthsAgo(0))])}
+        onOpen={() => {}}
+        onResult={() => {}}
+        onChanged={() => {}}
+        onAdd={() => {}}
+        onSignOut={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.queryByText("Needs confirming")).toBeNull();
+    expect(screen.queryByRole("button", { name: /still current/ })).toBeNull();
+  });
+
+  it("Scenario: Recent marker (no note)", () => {
+    mine(me([marker("recent", monthsAgo(2))]));
+    expect(screen.queryByText("Needs confirming")).toBeNull();
+  });
+
+  // specs/marker-ownership, "My markers"
+  it("Scenario: Dates in My markers", () => {
+    mine(
+      me([
+        { ...marker("a", monthsAgo(2)), started_at: "2016", created_at: "2021-01-01T00:00:00Z" },
+        { ...marker("b", monthsAgo(2)), created_at: "2012-11-12T00:00:00.000Z" },
+      ]),
+    );
+    expect(screen.getByText(/Since 2016\./)).toBeTruthy();
+    expect(screen.getByText(/Added to Atlas November 2012\./)).toBeTruthy();
+    expect(screen.queryByText(/Last confirmed/)).toBeNull();
+  });
+
   it("offers Update on a never-confirmed active marker", () => {
     mine(me([marker("new", "")]));
     expect(screen.getByRole("button", { name: "Mark Site new still current" })).toBeTruthy();
@@ -247,4 +283,62 @@ describe("My markers: answering an offer", () => {
       expect(await screen.findByRole("button", { name: label })).toBeTruthy();
     });
   }
+});
+
+// specs/map-view, "Dates in the marker details"
+describe("Dates in the marker details", () => {
+  const base: PublicMarker = {
+    id: "m1",
+    name: "Kisumu Clinic",
+    latitude: -0.1,
+    longitude: 34.75,
+    type: "Clinical",
+    status: "active",
+    created_at: "2012-11-12T00:00:00.000Z",
+    confirmed_at: "2025-06-10T00:00:00.000Z",
+  };
+  const details = (marker: PublicMarker) => {
+    render(<MarkerDetails marker={marker} onClose={() => {}} />);
+    const row = (label: string) =>
+      [...document.querySelectorAll(".details dt")].find((dt) => dt.textContent === label)
+        ?.nextElementSibling?.textContent;
+    return row;
+  };
+
+  it("Scenario: Known start date", () => {
+    const row = details({ ...base, started_at: "2019-03" });
+    expect(row("Since")).toBe("March 2019");
+    expect(row("Added to Atlas")).toBeUndefined();
+  });
+
+  it("Scenario: Start year only", () => {
+    expect(details({ ...base, started_at: "2019" })("Since")).toBe("2019");
+  });
+
+  it("Scenario: No start date", () => {
+    const row = details(base);
+    expect(row("Added to Atlas")).toBe("November 2012");
+    expect(row("Since")).toBeUndefined();
+  });
+
+  it("Scenario: Last confirmed is de-emphasised", () => {
+    const row = details(base);
+    expect(row("Last confirmed")).toBeUndefined();
+    const line = document.querySelector(".details .last-confirmed")!;
+    expect(line.textContent).toBe("Last confirmed June 2025");
+    // After the owner and editors, when they're shown.
+    expect(line.previousElementSibling?.matches("dl, .notes, p, .ownership-lines")).toBe(true);
+  });
+
+  it("puts Last confirmed after the owner and editors", () => {
+    render(
+      <MarkerDetails
+        marker={base}
+        onClose={() => {}}
+        ownership={{ owner: "", editors: [] } as never}
+      />,
+    );
+    const line = document.querySelector(".details .last-confirmed")!;
+    expect(line.previousElementSibling?.className).toBe("ownership-lines");
+  });
 });

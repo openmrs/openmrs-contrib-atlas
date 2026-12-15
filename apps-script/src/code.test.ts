@@ -71,6 +71,22 @@ describe("planMarkerEdit (Edit tracking in the sheet)", () => {
     expect(result.changes).toEqual([{ markerId: "m1", action: "edit", fields: ["url"] }]);
   });
 
+  it("logs an edited start date and sets only id and updated_at (specs/marker-data)", () => {
+    expect(col("started_at")).toBe(col("created_at") - 1);
+    const result = plan(
+      header,
+      [row({ id: "m1", name: "Site", started_at: "2019-03" })],
+      col("started_at"),
+      1,
+      NOW,
+      () => "unused",
+    );
+    expect(result.idColumn).toBe(col("id"));
+    expect(result.updatedColumn).toBe(col("updated_at"));
+    expect(result.updated).toEqual([[NOW]]);
+    expect(result.changes).toEqual([{ markerId: "m1", action: "edit", fields: ["started_at"] }]);
+  });
+
   it("Scenario: Admin adds a row without an id", () => {
     const result = plan(header, [row({ name: "New site" })], col("name"), 1, NOW, () => "uuid-1");
     expect(result.idColumn).toBe(col("id"));

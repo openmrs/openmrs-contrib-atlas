@@ -146,6 +146,8 @@
       "distribution": "OpenMRS 1.x",
       "openmrs_version": "1.10",
       "site_count": 50,
+      "started_at": "2009-03",
+      "created_at": "2012-11-12T00:00:00.000Z",
       "confirmed_at": "2026-01-01T00:00:00.000Z",
       "status": "active"
     },
@@ -158,6 +160,7 @@
       "type": "Research",
       "distribution": "KenyaEMR",
       "openmrs_version": "2.4",
+      "created_at": "2015-04-20T00:00:00.000Z",
       "confirmed_at": "2025-09-01T00:00:00.000Z",
       "status": "active",
       "contact": true
@@ -170,6 +173,7 @@
       "country": "UG",
       "type": "Clinical",
       "site_count": 3,
+      "created_at": "2012-11-12T00:00:00.000Z",
       "confirmed_at": "2018-01-01T00:00:00.000Z",
       "status": "active"
     },
@@ -185,6 +189,8 @@
       "openmrs_version": "2.4",
       "url": "https://example.org/nairobi",
       "notes": "Details at https://example.org/about. <script>window.hacked = true</script>",
+      "started_at": "2006",
+      "created_at": "2012-11-12T00:00:00.000Z",
       "confirmed_at": "2025-06-01T00:00:00.000Z",
       "status": "active"
     },
@@ -197,6 +203,7 @@
       "type": "Development",
       "distribution": "Bahmni",
       "openmrs_version": "Other",
+      "created_at": "2016-02-01T00:00:00.000Z",
       "confirmed_at": "2017-11-01T00:00:00.000Z",
       "status": "active"
     },
@@ -210,6 +217,8 @@
       "type": "Evaluation",
       "distribution": "Reference Application 2.x",
       "openmrs_version": "2.2",
+      "started_at": "2021-07",
+      "created_at": "2022-01-10T00:00:00.000Z",
       "confirmed_at": "2023-05-01T00:00:00.000Z",
       "status": "active"
     },
@@ -222,6 +231,7 @@
       "type": "Clinical",
       "distribution": "Reference Application 3.x (O3)",
       "openmrs_version": "3.8",
+      "created_at": "2024-03-05T00:00:00.000Z",
       "confirmed_at": "2026-06-01T00:00:00.000Z",
       "status": "active"
     },
@@ -232,6 +242,8 @@
       "longitude": -71.06,
       "country": "US",
       "type": "Other",
+      "started_at": "2004",
+      "created_at": "2013-06-01T00:00:00.000Z",
       "confirmed_at": "2026-09-01T00:00:00.000Z",
       "status": "active"
     }

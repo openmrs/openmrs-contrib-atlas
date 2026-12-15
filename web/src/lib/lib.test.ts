@@ -333,6 +333,18 @@ describe("URL state (Shareable URLs)", () => {
     expect(parseUrlState(query)).toMatchObject({ panel: "list", sort: "sites" });
   });
 
+  // specs/site-list, "Sorting the list"
+  it("Scenario: Date sort in a copied link", () => {
+    const query = formatUrlState({
+      colourBy: "type",
+      filters: NO_FILTERS,
+      panel: "list",
+      sort: "date",
+    });
+    expect(query).toBe("?panel=list&sort=date");
+    expect(parseUrlState(query)).toMatchObject({ panel: "list", sort: "date" });
+  });
+
   // specs/ownership-review, "Ownership panel"
   it("records and restores the Ownership panel", () => {
     const query = formatUrlState({ colourBy: "type", filters: NO_FILTERS, panel: "ownership" });

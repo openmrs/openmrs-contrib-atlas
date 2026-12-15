@@ -20,6 +20,8 @@ const MARKERS = [
     name: "Kampala Rollout",
     country: "UG",
     site_count: 12,
+    started_at: "2019-03",
+    created_at: "2021-05-01T00:00:00Z",
     confirmed_at: "2026-03-15T00:00:00Z",
   }),
   m({ id: "b", name: "Old Clinic", status: "closed" }),
@@ -55,7 +57,7 @@ describe("List entries", () => {
   it("Scenario: Entry content", () => {
     list();
     const entry = screen.getByRole("button", { name: /^Kampala Rollout/ });
-    expect(entry.textContent).toBe("Kampala RolloutUganda · Clinical · 12 sites · Mar 2026");
+    expect(entry.textContent).toBe("Kampala RolloutUganda · Clinical · 12 sites · Mar 2019");
   });
 
   it("Scenario: Closed site in the list", () => {
@@ -66,13 +68,14 @@ describe("List entries", () => {
 });
 
 describe("Sorting the list", () => {
-  it("offers name, country, sites and last confirmed", async () => {
+  it("offers name, country, sites, date and last confirmed", async () => {
     const { onSortChange } = list();
     const select = screen.getByRole("combobox", { name: "Sort by" }) as HTMLSelectElement;
     expect([...select.options].map((o) => o.text)).toEqual([
       "Name",
       "Country",
       "Sites",
+      "Date",
       "Last confirmed",
     ]);
     await userEvent.selectOptions(select, "Sites");

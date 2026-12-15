@@ -84,6 +84,66 @@ test.describe("Sorting the list", () => {
   });
 });
 
+test.describe("Dates (specs/add-start-date)", () => {
+  test("Scenario: Sort by date, and Date sort in a copied link", async ({ page }) => {
+    await openList(page);
+    await panel(page).getByLabel("Sort by").selectOption("date");
+    await expect(names(page)).toHaveText([
+      "Boston Training Server",
+      "Nairobi Teaching Hospital",
+      "Kampala Rollout",
+      "Entebbe Road Health Centres",
+      "Makerere Research Clinic",
+      "Kathmandu Development Lab",
+      "Clínica Nuevas Raíces",
+      "Port-au-Prince O3 Pilot",
+    ]);
+    await expect(page).toHaveURL(/panel=list&sort=date/);
+    await page.goto(new URL(page.url()).search);
+    await mapIdle(page);
+    await expect(panel(page).getByLabel("Sort by")).toHaveValue("date");
+  });
+
+  test("Scenario: Entry content shows the start date, else the date added", async ({ page }) => {
+    await openList(page);
+    const entry = (name: string) =>
+      panel(page).getByRole("button", { name: new RegExp(`^${name}`) });
+    await expect(entry("Kampala Rollout")).toContainText("Uganda · Clinical · 50 sites · Mar 2009");
+    await expect(entry("Entebbe Road Health Centres")).toContainText("Nov 2012");
+  });
+
+  test("Scenario: Known start date, and Last confirmed de-emphasised", async ({ page }) => {
+    await openList(page);
+    await panel(page)
+      .getByRole("button", { name: /^Kampala Rollout/ })
+      .click();
+    const details = page.getByRole("complementary", { name: "Details for Kampala Rollout" });
+    await expect(details.locator("dt", { hasText: "Since" })).toBeVisible();
+    await expect(details.locator("dd", { hasText: "March 2009" })).toBeVisible();
+    const confirmed = details.locator(".last-confirmed");
+    await expect(confirmed).toHaveText("Last confirmed January 2026");
+    const [small, normal] = await Promise.all([
+      confirmed.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+      details
+        .locator("dd")
+        .first()
+        .evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+    ]);
+    expect(small).toBeLessThan(normal);
+  });
+
+  test("Scenario: No start date", async ({ page }) => {
+    await openList(page);
+    await panel(page)
+      .getByRole("button", { name: /^Entebbe Road/ })
+      .click();
+    const details = page.getByRole("complementary", { name: /Details for Entebbe/ });
+    await expect(details.locator("dt", { hasText: "Added to Atlas" })).toBeVisible();
+    await expect(details.locator("dd", { hasText: "November 2012" })).toBeVisible();
+    await expect(details.locator("dt", { hasText: /^Since$/ })).toHaveCount(0);
+  });
+});
+
 test.describe("Opening a marker from the list, and Back to the list", () => {
   const entry = (page: Page, name: string) =>
     panel(page).getByRole("button", { name: new RegExp(`^${name}`) });

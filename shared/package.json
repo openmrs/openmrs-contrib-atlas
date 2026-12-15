@@ -11,7 +11,8 @@
     "./freshness": "./src/freshness.ts",
     "./lookups": "./src/lookups.ts",
     "./schema": "./src/schema.ts",
-    "./seed": "./src/seed.ts"
+    "./seed": "./src/seed.ts",
+    "./start-date": "./src/start-date.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

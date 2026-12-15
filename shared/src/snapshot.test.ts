@@ -188,3 +188,24 @@ describe("contact (specs/contact-relay)", () => {
     expect(markers[0]!.contact).toBeUndefined();
   });
 });
+
+// Requirement: Published snapshot contents (specs/snapshot-publishing)
+describe("started_at", () => {
+  it("Scenario: Start date published", () => {
+    const snapshot = snapshotOf(markerRow({ id: ids(1), started_at: "2019-03" }));
+    expect(snapshot.markers[0]!.started_at).toBe("2019-03");
+    expect(toGeoJson(snapshot).features[0]!.properties).toMatchObject({ started_at: "2019-03" });
+    const [header, row] = toCsv(snapshot).split("\r\n");
+    const columns = header!.split(",");
+    expect(columns.indexOf("started_at")).toBe(columns.indexOf("created_at") - 1);
+    expect(row!.split(",")[columns.indexOf("started_at")]).toBe("2019-03");
+  });
+
+  it("Scenario: No start date", () => {
+    const snapshot = snapshotOf(markerRow({ id: ids(1) }));
+    expect(snapshot.markers[0]).not.toHaveProperty("started_at");
+    expect(toGeoJson(snapshot).features[0]!.properties).not.toHaveProperty("started_at");
+    const [header, row] = toCsv(snapshot).split("\r\n");
+    expect(row!.split(",")[header!.split(",").indexOf("started_at")]).toBe("");
+  });
+});

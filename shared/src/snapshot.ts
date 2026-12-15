@@ -22,6 +22,7 @@ export const PUBLIC_FIELDS = [
   "url",
   "logo_url",
   "notes",
+  "started_at",
   "created_at",
   "updated_at",
   "confirmed_at",

@@ -177,3 +177,52 @@ describe("toIsoDate", () => {
     expect(toIsoDate("")).toBeUndefined();
   });
 });
+
+// Requirement: Start date field
+describe("started_at (specs/marker-data)", () => {
+  const now = new Date("2026-12-14T12:00:00Z");
+  const check = (started_at: string | number) =>
+    validateMarkers(markerValues(markerRow({ started_at })), lookups, now);
+
+  it("Scenario: Year and month", () => {
+    const { markers, problems } = check("2019-03");
+    expect(problems).toEqual([]);
+    expect(markers[0]!.started_at).toBe("2019-03");
+  });
+
+  it("Scenario: Year typed into the sheet", () => {
+    expect(check(2019).markers[0]!.started_at).toBe("2019");
+  });
+
+  it("Scenario: Month typed into the sheet", () => {
+    const march2019 = Date.parse("2019-03-01") / 86_400_000 + 25569;
+    expect(check(march2019).markers[0]!.started_at).toBe("2019-03");
+  });
+
+  it("Scenario: Before OpenMRS", () => {
+    expect(check("1998").problems[0]?.reasons).toEqual([
+      "started_at must be a year from 2004, or a year and month, not in the future",
+    ]);
+  });
+
+  it("Scenario: In the future", () => {
+    expect(check("2027-01").problems[0]?.reasons).toEqual([
+      "started_at must be a year from 2004, or a year and month, not in the future",
+    ]);
+  });
+
+  it("Scenario: Blank", () => {
+    const { markers, problems } = check("");
+    expect(problems).toEqual([]);
+    expect(markers[0]!.started_at).toBeUndefined();
+  });
+
+  it("Scenario: Sheet without the started_at column", () => {
+    const values = markerValues(markerRow());
+    const at = values[0]!.indexOf("started_at");
+    const without = values.map((row) => row.filter((_, i) => i !== at));
+    const { markers, problems } = validateMarkers(without, lookups, now);
+    expect(problems).toEqual([]);
+    expect(markers[0]!.started_at).toBeUndefined();
+  });
+});

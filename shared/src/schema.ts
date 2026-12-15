@@ -32,6 +32,7 @@ export const COLUMNS = {
     "url",
     "logo_url",
     "notes",
+    "started_at",
     "created_at",
     "updated_at",
     "confirmed_at",
@@ -63,9 +64,10 @@ export const COLUMNS = {
 
 /**
  * Columns a tab can be read without. A sheet set up before `contact` existed reads as contact off
- * for every marker (specs/contact-relay); writing it needs the column.
+ * for every marker (specs/contact-relay), and one set up before `started_at` as no start dates
+ * (specs/marker-data); writing either needs its column.
  */
-export const OPTIONAL_COLUMNS = new Set<string>(["contact"]);
+export const OPTIONAL_COLUMNS = new Set<string>(["contact", "started_at"]);
 
 /** The columns a tab must have to be read. */
 export function requiredColumns(tab: keyof typeof TABS): readonly string[] {
@@ -98,6 +100,7 @@ export const TEXT_COLUMNS = new Set<string>([
   "id",
   "openmrs_version",
   "version",
+  "started_at",
   "created_at",
   "updated_at",
   "confirmed_at",
@@ -140,6 +143,8 @@ export interface Marker {
   url?: string;
   logo_url?: string;
   notes?: string;
+  /** When the site began using OpenMRS: `YYYY` or `YYYY-MM` (specs/marker-data). */
+  started_at?: string;
   created_at?: string;
   updated_at?: string;
   confirmed_at?: string;

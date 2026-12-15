@@ -34,6 +34,9 @@ export interface MyMarker {
   name: string;
   role: Role;
   status: string;
+  /** `YYYY` or `YYYY-MM` when known (specs/marker-ownership). */
+  started_at?: string;
+  created_at?: string;
   confirmed_at: string;
   problems?: string[];
 }

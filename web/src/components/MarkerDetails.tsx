@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { countryName } from "../lib/countries.ts";
 import { lastConfirmed } from "../lib/freshness.ts";
 import { linkify } from "../lib/linkify.ts";
+import { siteDate } from "../lib/startDate.ts";
 import type { OwnershipEntry } from "../lib/ownership.ts";
 import type { PublicMarker } from "../lib/types.ts";
 import { AccountName } from "./AccountName.tsx";
@@ -72,6 +73,7 @@ export function MarkerDetails({
   }, [onBack]);
 
   const confirmed = lastConfirmed(marker);
+  const dated = siteDate(marker);
   const rows: [string, React.ReactNode][] = [];
   if (marker.status === "closed") rows.push(["Status", "Closed"]);
   if (marker.organisation) rows.push(["Organisation", marker.organisation]);
@@ -80,7 +82,8 @@ export function MarkerDetails({
   if (marker.distribution) rows.push(["Distribution", marker.distribution]);
   if (marker.openmrs_version) rows.push(["OpenMRS version", marker.openmrs_version]);
   if (marker.site_count && marker.site_count > 1) rows.push(["Sites", marker.site_count]);
-  if (confirmed) rows.push(["Last confirmed", monthYear.format(new Date(confirmed))]);
+  // Since when the start date is known, else when it was added (specs/map-view).
+  if (dated) rows.push([dated.kind === "since" ? "Since" : "Added to Atlas", dated.long]);
 
   return (
     <aside className="panel details" aria-label={`Details for ${marker.name}`}>
@@ -153,6 +156,9 @@ export function MarkerDetails({
             </p>
           )}
         </div>
+      )}
+      {confirmed && (
+        <p className="last-confirmed">Last confirmed {monthYear.format(new Date(confirmed))}</p>
       )}
       {(onShare || (onContact && marker.contact)) && (
         <div className="detail-buttons">

@@ -10,6 +10,7 @@ import {
   type MarkerStatus,
   type Problem,
 } from "./schema.ts";
+import { parseStartDate, START_DATE_REASON } from "./start-date.ts";
 
 export interface ValidationResult {
   /** Valid markers in sheet order, any status. */
@@ -20,7 +21,11 @@ export interface ValidationResult {
 const DATE_FIELDS = ["created_at", "updated_at", "confirmed_at"] as const;
 
 /** Validates the markers tab against the lookups. See openspec specs/marker-data. */
-export function validateMarkers(values: Cell[][], lookups: Lookups): ValidationResult {
+export function validateMarkers(
+  values: Cell[][],
+  lookups: Lookups,
+  now: Date = new Date(),
+): ValidationResult {
   const rows = toRawRows(values, requiredColumns("markers"), "markers");
   const types = new Set(lookups.types.map((t) => t.name));
   // Any distribution or version is valid: one not on its list is an Other value (lookups.ts).
@@ -36,7 +41,7 @@ export function validateMarkers(values: Cell[][], lookups: Lookups): ValidationR
   const markers: Marker[] = [];
   const problems: Problem[] = [];
   for (const raw of rows) {
-    const { marker, reasons } = checkRow(raw, { types, distributions, versions });
+    const { marker, reasons } = checkRow(raw, { types, distributions, versions }, now);
     const id = text(raw.cells.id);
     if (id && (idCounts.get(id) ?? 0) > 1) reasons.push("duplicate id");
     if (reasons.length > 0 || !marker) {
@@ -55,7 +60,11 @@ interface Allowed {
   versions: Map<string, string>;
 }
 
-function checkRow({ cells }: RawRow, allowed: Allowed): { marker?: Marker; reasons: string[] } {
+function checkRow(
+  { cells }: RawRow,
+  allowed: Allowed,
+  now: Date,
+): { marker?: Marker; reasons: string[] } {
   const reasons: string[] = [];
   const field = (name: string) => text(cells[name]);
 
@@ -99,6 +108,9 @@ function checkRow({ cells }: RawRow, allowed: Allowed): { marker?: Marker; reaso
     else reasons.push(`${name} must be a date`);
   }
 
+  const startedAt = parseStartDate(cells.started_at, now);
+  if (startedAt === undefined) reasons.push(START_DATE_REASON);
+
   if (reasons.length > 0) return { reasons };
   return {
     reasons,
@@ -115,6 +127,7 @@ function checkRow({ cells }: RawRow, allowed: Allowed): { marker?: Marker; reaso
       url: field("url") || undefined,
       logo_url: field("logo_url") || undefined,
       notes: field("notes") || undefined,
+      started_at: startedAt || undefined,
       ...dates,
       status: status as MarkerStatus,
       ...(contactOn(cells.contact) ? { contact: true as const } : {}),

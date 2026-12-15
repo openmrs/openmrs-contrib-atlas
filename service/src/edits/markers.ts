@@ -11,6 +11,7 @@ import {
   isUsername,
   needsConfirming,
   normaliseUsername,
+  parseStartDate,
   roleOn,
   text,
   toIsoDate,
@@ -114,6 +115,9 @@ export class MarkerEditor extends EditorBase {
       name: string;
       role: Role;
       status: string;
+      /** For the site's date (specs/marker-ownership); omitted when unknown or invalid. */
+      started_at?: string;
+      created_at?: string;
       confirmed_at: string;
       problems?: string[];
     }[] = [];
@@ -130,6 +134,8 @@ export class MarkerEditor extends EditorBase {
         name: text(marker.cells.name),
         role,
         status,
+        ...optional("started_at", parseStartDate(marker.cells.started_at) || undefined),
+        ...optional("created_at", toIsoDate(marker.cells.created_at)),
         confirmed_at: toIsoDate(marker.cells.confirmed_at) ?? "",
         ...(reasons ? { problems: reasons } : {}),
       });
@@ -219,6 +225,8 @@ export class MarkerEditor extends EditorBase {
     const tabs = await this.tabs();
     const { marker, priv, role } = this.find(tabs, person, id, "edit", { reading: true });
     const fields = Object.fromEntries(EDITABLE_FIELDS.map((f) => [f, marker.cells[f] ?? ""]));
+    // The form edits text; a year or date Sheets made from typed text is shown as that text.
+    fields.started_at = parseStartDate(marker.cells.started_at) ?? text(marker.cells.started_at);
     const { problems } = validateMarkers(tabs.values.markers, tabs.lookups);
     return {
       id,
@@ -262,6 +270,7 @@ export class MarkerEditor extends EditorBase {
     const id = randomUUID();
     const stamp = this.stamp();
     const fields = canonicalFields(cleanFields(body.fields ?? {}), tabs.lookups);
+    needsStartColumn(tabs, fields);
     const { optIn, contact } = splitContact(tabs, body.contact);
     const cells: Record<string, Cell> = {
       ...fields,
@@ -332,6 +341,7 @@ export class MarkerEditor extends EditorBase {
     const changed = Object.fromEntries(
       Object.entries(fields).filter(([f, value]) => text(value) !== text(marker.cells[f])),
     );
+    needsStartColumn(tabs, changed);
     const split = splitContact(tabs, body.contact);
     const contact = Object.fromEntries(
       Object.entries(split.contact).filter(([f, value]) => text(value) !== text(priv?.cells[f])),
@@ -616,6 +626,23 @@ function splitContact(
     });
   }
   return { optIn: value, contact };
+}
+
+/** `{ [name]: value }`, or nothing when the value is undefined. */
+function optional<K extends string>(name: K, value: string | undefined) {
+  return value === undefined ? {} : ({ [name]: value } as Record<K, string>);
+}
+
+/** A start date can't be saved to a sheet set up before the `started_at` column. */
+function needsStartColumn(tabs: Tabs, fields: Record<string, Cell>) {
+  if (!tabs.header.markers.includes("started_at")) {
+    if (text(fields.started_at) !== "") {
+      throw new ApiError(503, {
+        error: "A start date can't be saved until the Atlas sheet has its started_at column.",
+      });
+    }
+    delete fields.started_at;
+  }
 }
 
 /** Messages need somewhere to go. */

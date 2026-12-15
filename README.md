@@ -12,7 +12,9 @@ A world map of OpenMRS implementations, at [atlas.openmrs.org](https://atlas.ope
 
 - **The map.** Every OpenMRS implementation as a pin, coloured by type, distribution or version,
   clustered where they're close, and faded as they go longer without being confirmed. Search finds
-  sites and places, a list shows the sites in view, and headline stats count what's shown.
+  sites and places, a list shows the sites in view, and headline stats count what's shown. Each
+  site shows how long it has been around: "Since" its start date when known, otherwise when it
+  was added to the Atlas.
 - **Filters.** By type, distribution, version, country, organisation, how recently a site was
   confirmed, and whether closed sites show. The address keeps the view and filters, so any view
   can be shared.
@@ -149,7 +151,9 @@ is no Sheets emulator, and the unit tests don't need one.
 
    This adds every tab with its headers and seed lookups, plus five clearly labelled sample markers.
    It is safe to re-run, and never changes existing data rows. It finishes by printing the tab
-   names.
+   names. On an existing sheet it adds any column a newer Atlas needs at its proper place,
+   inserting a new sheet column so every value stays under its own header. Add `--dry-run` to
+   see what it would change without writing anything.
 
 5. **Save the id** in `.env` (copy `.env.example`) as `TEST_SHEET_ID`. Then
    `npm run test:sheet` runs the sheet integration tests.

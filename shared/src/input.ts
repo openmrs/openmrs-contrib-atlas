@@ -18,6 +18,7 @@ export const EDITABLE_FIELDS = [
   "url",
   "logo_url",
   "notes",
+  "started_at",
 ] as const;
 export type EditableField = (typeof EDITABLE_FIELDS)[number];
 

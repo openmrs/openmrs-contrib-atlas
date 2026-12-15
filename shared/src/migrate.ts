@@ -142,6 +142,8 @@ export function migrateAtlas2(
       url: text(m.url),
       logo_url: hasLogo ? logoUrl(m.id) : "",
       notes: text(m.notes),
+      // 2.0 had no start date; owners add one over time (specs/marker-data).
+      started_at: "",
       created_at: created,
       updated_at: changed,
       confirmed_at: changed,
