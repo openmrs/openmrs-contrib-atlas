@@ -41,7 +41,7 @@
 - [x] 4.2 Check the build's chunk list to confirm markdown-it is in its own chunk and the main entry chunk hasn't grown by more than a few hundred bytes. Record the sizes in this task. Result: the main entry chunk grew by 979 bytes (192 bytes gzipped) compared with production 4.6. The new `render` chunk holds markdown-it at 102 KB (42.5 KB gzipped) and loads only when notes are drawn. That is a little over the design's estimate, because it includes markdown-it's HTML-entity table.
 - [x] 4.3 Update the README: mention under Editing that notes support basic formatting. Update the form's help text to name the supported formatting. Verify by reading the diff.
 - [x] 4.4 Run `npm test`, `npm run typecheck`, `npx eslint web service shared`, Prettier and `openspec validate add-notes-formatting --strict`, and verify they all pass.
-- [ ] 4.5 Push to `main`. When CI has passed, update staging on `gode` and check that `/health` reports the new commit, then view a few real notes with line breaks.
+- [x] 4.5 Push to `main`. When CI has passed, update staging on `gode` and check that `/health` reports the new commit, then view a few real notes with line breaks.
 
 ## Workflow follow-up
 
