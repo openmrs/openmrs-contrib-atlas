@@ -4,7 +4,6 @@ import { countryName } from "./countries.ts";
 import { applyFilters, hasFilters, organisationKey } from "./filters.ts";
 import { listsOf } from "./groups.ts";
 import { MIN_OPACITY, opacityFor } from "./freshness.ts";
-import { linkify } from "./linkify.ts";
 import { searchMarkers } from "./search.ts";
 import { computeStats } from "./stats.ts";
 import { NO_FILTERS, type AtlasSnapshot, type PublicMarker } from "./types.ts";
@@ -211,20 +210,6 @@ describe("countryName", () => {
   it("names alpha-2 codes in English", () => {
     expect(countryName("UG")).toBe("Uganda");
     expect(countryName(undefined)).toBe("");
-  });
-});
-
-describe("linkify", () => {
-  it("splits out URLs and leaves trailing punctuation as text", () => {
-    expect(linkify("See https://example.org/about. Thanks")).toEqual([
-      { text: "See " },
-      { url: "https://example.org/about" },
-      { text: ". Thanks" },
-    ]);
-  });
-
-  it("keeps markup as plain text", () => {
-    expect(linkify("<script>x</script>")).toEqual([{ text: "<script>x</script>" }]);
   });
 });
 

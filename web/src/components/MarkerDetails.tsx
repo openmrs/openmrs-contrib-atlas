@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { countryName } from "../lib/countries.ts";
 import { lastConfirmed } from "../lib/freshness.ts";
-import { linkify } from "../lib/linkify.ts";
 import { siteDate } from "../lib/startDate.ts";
+import { Notes } from "../notes/Notes.tsx";
 import type { OwnershipEntry } from "../lib/ownership.ts";
 import type { PublicMarker } from "../lib/types.ts";
 import { AccountName } from "./AccountName.tsx";
@@ -121,19 +121,7 @@ export function MarkerDetails({
           </a>
         </p>
       )}
-      {marker.notes && (
-        <p className="notes">
-          {linkify(marker.notes).map((part, i) =>
-            "url" in part ? (
-              <a key={i} href={part.url} target="_blank" rel="noopener noreferrer">
-                {part.url}
-              </a>
-            ) : (
-              <span key={i}>{part.text}</span>
-            ),
-          )}
-        </p>
-      )}
+      {marker.notes && <Notes source={marker.notes} />}
       {ownership && (
         <div className="ownership-lines">
           <p>

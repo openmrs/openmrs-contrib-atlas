@@ -15,6 +15,7 @@ import { searchPlaces, type Place } from "../lib/places.ts";
 import { FIRST_START_YEAR, MONTH_NAMES, joinStartDate, validStartYear } from "../lib/startDate.ts";
 import { rememberPending, takePending } from "../auth/pending.ts";
 import { AccountPicker } from "./AccountPicker.tsx";
+import { NotesField } from "../notes/NotesField.tsx";
 import { SharingControls } from "./SharingControls.tsx";
 import { useEscape } from "./useEscape.ts";
 
@@ -840,19 +841,12 @@ export function MarkerForm({
                 </p>
               )}
 
-              <label>
-                {LABELS.notes}
-                <textarea
-                  rows={4}
-                  value={values.notes}
-                  onChange={(e) => set("notes", e.target.value)}
-                />
-                {errorFor("notes").map((reason) => (
-                  <span key={reason} className="error">
-                    {reason}
-                  </span>
-                ))}
-              </label>
+              <NotesField
+                label={LABELS.notes!}
+                value={values.notes ?? ""}
+                onChange={(notes) => set("notes", notes)}
+                errors={errorFor("notes")}
+              />
 
               {startDateField()}
 

@@ -37,14 +37,15 @@ describe("MarkerDetails", () => {
     expect(screen.queryByText("Distribution")).toBeNull();
   });
 
-  it("Scenario: Markup in notes", () => {
+  it("Scenario: Markup in notes", async () => {
     const marker = byName("Nairobi Teaching Hospital");
     const { container } = render(<MarkerDetails marker={marker} onClose={() => {}} />);
+    // Formatted once the renderer has loaded.
+    expect(await screen.findByRole("link", { name: "https://example.org/about" })).toBeTruthy();
     expect(container.querySelector("script")).toBeNull();
     expect(container.querySelector(".notes")?.textContent).toContain(
       "<script>window.hacked = true</script>",
     );
-    expect(screen.getByRole("link", { name: "https://example.org/about" })).toBeTruthy();
   });
 
   it("shows site count only above 1 and closes on Escape", async () => {

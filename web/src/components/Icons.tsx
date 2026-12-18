@@ -62,3 +62,48 @@ export function MailIcon() {
     </svg>
   );
 }
+
+/* Notes toolbar (specs/notes-formatting). */
+export function BoldIcon() {
+  return (
+    <svg {...icon}>
+      <path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z" />
+    </svg>
+  );
+}
+
+export function ItalicIcon() {
+  return (
+    <svg {...icon}>
+      <path d="M10 5h8M6 19h8M14 5l-4 14" />
+    </svg>
+  );
+}
+
+export function LinkIcon() {
+  return (
+    <svg {...icon}>
+      <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" />
+      <path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />
+    </svg>
+  );
+}
+
+export function BulletListIcon() {
+  return (
+    <svg {...icon}>
+      <path d="M9 6h11M9 12h11M9 18h11" />
+      <circle cx="4.5" cy="6" r="1" fill="currentColor" />
+      <circle cx="4.5" cy="12" r="1" fill="currentColor" />
+      <circle cx="4.5" cy="18" r="1" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function NumberListIcon() {
+  return (
+    <svg {...icon}>
+      <path d="M10 6h10M10 12h10M10 18h10M4 4.5h1.5V9M3.5 9h3M3.5 14.5a1.5 1.5 0 0 1 3 0c0 1-3 2.5-3 4h3" />
+    </svg>
+  );
+}

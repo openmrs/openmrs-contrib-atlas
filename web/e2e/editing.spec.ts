@@ -377,6 +377,30 @@ test.describe("Add a marker", () => {
 });
 
 test.describe("Edit a marker", () => {
+  // specs/notes-formatting, "Formatting toolbar" and "Preview of notes"
+  test("Scenario: Undo after Bold, and Preview matches the details", async ({ page }) => {
+    await stubApi(page);
+    await signedIn(page);
+    await page.goto(openKampala);
+    await page.getByRole("button", { name: "Edit" }).click();
+    const notes = page.getByRole("textbox", { name: "Notes" });
+    await notes.fill("Serves 12 clinics");
+    await notes.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(7, 17));
+    await page.getByRole("button", { name: "Bold" }).click();
+    await expect(notes).toHaveValue("Serves **12 clinics**");
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect(notes).toHaveValue("Serves 12 clinics");
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await expect(notes).toHaveValue("Serves **12 clinics**");
+
+    await page.getByRole("tab", { name: "Preview" }).click();
+    const preview = page.locator(".notes-preview .notes");
+    await expect(preview.locator("strong")).toHaveText("12 clinics");
+    await expect(preview).toHaveText("Serves 12 clinics");
+    await page.getByRole("tab", { name: "Write" }).click();
+    await expect(notes).toHaveValue("Serves **12 clinics**");
+  });
+
   test("Scenario: Owner fixes a website", async ({ page }) => {
     const state = await stubApi(page);
     await signedIn(page);

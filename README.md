@@ -32,7 +32,9 @@ A world map of OpenMRS implementations, at [atlas.openmrs.org](https://atlas.ope
 - **Editing.** People sign in with their OpenMRS ID to add sites, edit their own, add editors,
   transfer ownership (with emails to both people), and claim sites that have no owner. Admins
   review claims, can edit any site, and see who owns and edits every site in an Ownership panel
-  (searchable, with a CSV download) and in each site's details.
+  (searchable, with a CSV download) and in each site's details. A site's notes can use basic
+  formatting (bold, italics, links and lists), with a small toolbar and a preview; anything
+  else shows as typed, and only `https:` and `mailto:` links are made.
 - **Staying current.** Owners get emailed reminders to confirm their sites are still running,
   with a one-click "Still current" link.
 

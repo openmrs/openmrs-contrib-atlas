@@ -382,8 +382,28 @@ button:disabled {
   margin-bottom: 8px;
 }
 .notes {
-  white-space: pre-wrap;
+  margin: 0 0 1em;
   overflow-wrap: anywhere;
+}
+/* Before the formatter loads, notes show as typed, line breaks and all. */
+.notes.plain {
+  white-space: pre-wrap;
+}
+.notes p,
+.notes ul,
+.notes ol {
+  margin: 0 0 0.5em;
+}
+.notes > :last-child {
+  margin-bottom: 0;
+}
+.notes ul,
+.notes ol {
+  padding-left: 1.4em;
+}
+.notes li > ul,
+.notes li > ol {
+  margin: 0;
 }
 .filter-panel fieldset {
   border: 0;
@@ -1233,4 +1253,55 @@ a.button {
   [data-tip][aria-expanded="true"]::after {
     display: none;
   }
+}
+
+/* The notes field: Write / Preview tabs and a formatting toolbar (specs/notes-formatting). */
+.notes-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.notes-field-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+}
+.notes-tabs {
+  display: flex;
+  gap: 2px;
+}
+.notes-tabs button {
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px 4px 0 0;
+  background: var(--surface-alt);
+  color: var(--ink-quiet);
+  font-size: 13px;
+}
+.notes-tabs button[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+}
+.notes-toolbar {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+.notes-toolbar button {
+  position: relative;
+}
+.notes-toolbar [data-tip]::after {
+  right: auto;
+  left: 0;
+}
+.notes-field textarea {
+  width: 100%;
+}
+.notes-preview {
+  min-height: 6em;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
 }
