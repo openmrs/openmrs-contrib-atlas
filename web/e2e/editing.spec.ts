@@ -1780,6 +1780,30 @@ test.describe("The map shows the site as it will be saved", () => {
     await expect(page.getByLabel("Latitude")).not.toHaveValue(latBefore);
   });
 
+  test("Scenario: Editing again, after Cancel and after Save", async ({ page }) => {
+    await editKampala(page);
+    await expect.poll(() => draftPins(page)).toHaveLength(1);
+    const form = page.getByRole("complementary", { name: "Edit marker" });
+    await form.getByRole("button", { name: "Cancel" }).click();
+    await expect(form).toHaveCount(0);
+    await expect.poll(() => mapMarker(page, ids.kampala)).toBeTruthy();
+
+    // A second edit of the same site shows its pin again.
+    await page.getByRole("button", { name: "Edit" }).click();
+    await expect(page.getByLabel("Name (required)")).toBeEnabled();
+    await expect.poll(() => draftPins(page)).toHaveLength(1);
+    await draftPinAt(page);
+    expect(await mapMarker(page, ids.kampala)).toBeUndefined();
+
+    // And after saving, a third.
+    await page.getByLabel("Name (required)").fill("Renamed Rollout");
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("heading", { name: "Renamed Rollout" })).toBeVisible();
+    await page.getByRole("button", { name: "Edit" }).click();
+    await expect(page.getByLabel("Name (required)")).toBeEnabled();
+    await draftPinAt(page);
+  });
+
   test("Scenario: Not while saving, then Save", async ({ page }) => {
     const state = await editKampala(page);
     await page.getByLabel("Name (required)").fill("Renamed Rollout");

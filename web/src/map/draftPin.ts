@@ -58,10 +58,23 @@ export function useDraftPin(
       }
       for (const layer of draftLayerSpecs) if (!map.getLayer(layer.id)) map.addLayer(layer);
     };
-    if (map.isStyleLoaded()) add();
-    else map.once("load", add);
+    // "load" fires once per page, and isStyleLoaded() is briefly false whenever the map's data
+    // changes, as it does after a save or cancel. So add at once if the map takes it, else when
+    // it next settles.
+    const tryAdd = () => {
+      try {
+        add();
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const retry = () => {
+      if (!tryAdd()) map.once("idle", retry);
+    };
+    if (!tryAdd()) map.once("idle", retry);
     return () => {
-      map.off("load", add);
+      map.off("idle", retry);
       // The map may already be gone when the form closes with the page.
       try {
         for (const layer of draftLayerSpecs) if (map.getLayer(layer.id)) map.removeLayer(layer.id);
