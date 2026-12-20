@@ -36,6 +36,50 @@ function gate(state: State) {
   };
 }
 
+/** The site being edited, as the map's draft pin draws it (specs/marker-editing). */
+async function draftPins(page: Page) {
+  return page.evaluate(async () => {
+    const source = window.atlasMap!.getSource("draft") as
+      { getData: () => Promise<GeoJSON.FeatureCollection<GeoJSON.Point>> } | undefined;
+    if (!source) return [];
+    const data = await source.getData();
+    return data.features.map((f) => ({
+      lng: f.geometry.coordinates[0]!,
+      lat: f.geometry.coordinates[1]!,
+      ...(f.properties as { colour: string; sites: number; closed: boolean }),
+    }));
+  });
+}
+
+/** Whether the map's own data has the marker, and where. */
+async function mapMarker(page: Page, id: string) {
+  return page.evaluate(async (id) => {
+    const source = window.atlasMap!.getSource("markers") as unknown as {
+      getData: () => Promise<GeoJSON.FeatureCollection<GeoJSON.Point>>;
+    };
+    const f = (await source.getData()).features.find((x) => x.properties?.id === id);
+    return f && { coordinates: f.geometry.coordinates, colour: f.properties!.colour as string };
+  }, id);
+}
+
+/** Where the draft pin is on the page, on its head, once it has been drawn there. */
+async function draftPinAt(page: Page) {
+  const handle = await page.waitForFunction(() => {
+    const map = window.atlasMap!;
+    const [feature] = map.queryRenderedFeatures({ layers: ["draft"] });
+    if (!feature) return undefined;
+    const [lng, lat] = (feature.geometry as GeoJSON.Point).coordinates as [number, number];
+    const point = map.project([lng, lat]);
+    const head = { x: point.x, y: point.y - 18 };
+    if (map.queryRenderedFeatures([head.x, head.y], { layers: ["draft"] }).length === 0) {
+      return undefined;
+    }
+    const box = map.getCanvas().getBoundingClientRect();
+    return { x: box.left + head.x, y: box.top + head.y };
+  });
+  return (await handle.jsonValue())!;
+}
+
 const kampala = {
   id: ids.kampala,
   name: "Kampala Rollout",
@@ -327,7 +371,7 @@ test.describe("Add a marker", () => {
     await page.getByRole("button", { name: "Eldoret, Kenya" }).click();
     await expect(page.getByLabel("Latitude")).toHaveValue("0.51430");
     await expect(page.getByLabel("Longitude")).toHaveValue("35.26980");
-    await expect(page.locator(".maplibregl-marker")).toHaveCount(1);
+    await expect.poll(() => draftPins(page)).toMatchObject([{ lat: 0.5143, lng: 35.2698 }]);
   });
 
   test("Scenario: Choosing a place on the map", async ({ page }) => {
@@ -339,7 +383,9 @@ test.describe("Add a marker", () => {
     await expect(page.getByLabel("Latitude")).toHaveValue("");
     await page.mouse.click(300, 400);
     await expect(page.getByLabel("Latitude")).not.toHaveValue("");
-    await expect(page.locator(".maplibregl-marker")).toHaveCount(1);
+    // Scenario: Adding a site (specs/marker-editing): the selected style, grey until a type.
+    await expect.poll(() => draftPins(page)).toMatchObject([{ colour: "#9AA0A6", sites: 1 }]);
+    await expect(page.locator(".maplibregl-marker")).toHaveCount(0);
   });
 
   test("Scenario: Only required fields", async ({ page }) => {
@@ -821,7 +867,7 @@ test.describe("The page shows when a session has ended", () => {
     await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
     await expect(page.getByLabel("Name (required)")).toHaveCount(0);
     await page.mouse.click(300, 400);
-    await expect(page.locator(".maplibregl-marker")).toHaveCount(0);
+    expect(await draftPins(page)).toEqual([]);
   });
 
   test("Scenario: Session ends with the form open", async ({ page }) => {
@@ -1654,5 +1700,102 @@ test.describe("Turning messages on (specs/marker-editing)", () => {
     await page.getByRole("button", { name: "Edit" }).click();
     await expect(page.getByLabel("Contact email")).toBeEnabled();
     await expect(page.getByLabel("Accept messages through the Atlas")).toBeVisible();
+  });
+});
+
+// specs/marker-editing, "The map shows the site as it will be saved"
+test.describe("The map shows the site as it will be saved", () => {
+  async function editKampala(page: Page, url = openKampala) {
+    const state = await stubApi(page);
+    await signedIn(page);
+    await page.goto(url);
+    await mapIdle(page);
+    await page.getByRole("button", { name: "Edit" }).click();
+    await expect(page.getByLabel("Name (required)")).toBeEnabled();
+    return state;
+  }
+
+  test("Scenario: One pin while editing", async ({ page }) => {
+    await editKampala(page);
+    await expect.poll(() => draftPins(page)).toHaveLength(1);
+    expect(await mapMarker(page, ids.kampala)).toBeUndefined();
+    await expect(page.locator(".maplibregl-marker")).toHaveCount(0);
+  });
+
+  test("Scenario: Colour follows the form, and Site count follows the form", async ({ page }) => {
+    await editKampala(page);
+    const research = (await mapMarker(page, ids.makerere))!.colour;
+    const before = (await draftPins(page))[0]!.colour;
+    expect(before).not.toBe(research);
+    await page.getByLabel("Type (required)").selectOption("Research");
+    await expect.poll(async () => (await draftPins(page))[0]?.colour).toBe(research);
+    await page.getByLabel("Number of sites").fill("12");
+    await expect.poll(async () => (await draftPins(page))[0]?.sites).toBe(12);
+  });
+
+  test("Scenario: Field not used for colour", async ({ page }) => {
+    await editKampala(page, `${openKampala}&colour=distribution`);
+    const before = (await draftPins(page))[0]!.colour;
+    await page.getByLabel("Type (required)").selectOption("Research");
+    await page.getByLabel("Number of sites").fill("3");
+    await expect.poll(async () => (await draftPins(page))[0]?.sites).toBe(3);
+    expect((await draftPins(page))[0]!.colour).toBe(before);
+  });
+
+  test("Scenario: Moving the pin (mouse), then Cancel", async ({ page }) => {
+    await editKampala(page);
+    const latBefore = await page.getByLabel("Latitude").inputValue();
+    const at = await draftPinAt(page);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x + 40, at.y + 30, { steps: 5 });
+    await page.mouse.up();
+    await expect(page.getByLabel("Latitude")).not.toHaveValue(latBefore);
+    const moved = (await draftPins(page))[0]!;
+    expect(moved.lat).toBeCloseTo(Number(await page.getByLabel("Latitude").inputValue()), 4);
+    // Letting go isn't also a click on the map: the pin stays where it was dropped.
+    await page.waitForTimeout(400);
+    expect((await draftPins(page))[0]!.lat).toBeCloseTo(moved.lat, 4);
+
+    await page.getByRole("button", { name: "Cancel" }).click();
+    const discard = page.getByRole("button", { name: /Discard/ });
+    if (await discard.isVisible().catch(() => false)) await discard.click();
+    await expect.poll(() => draftPins(page)).toEqual([]);
+    expect((await mapMarker(page, ids.kampala))?.coordinates).toEqual([32.5825, 0.3476]);
+  });
+
+  test("Scenario: Moving the pin (touch)", async ({ page }) => {
+    await editKampala(page);
+    const latBefore = await page.getByLabel("Latitude").inputValue();
+    const at = await draftPinAt(page);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x: number, y: number) =>
+      cdp.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchEnd" ? [] : [{ x, y }],
+      });
+    await touch("touchStart", at.x, at.y);
+    for (let i = 1; i <= 5; i++) await touch("touchMove", at.x + i * 8, at.y + i * 6);
+    await touch("touchEnd", at.x + 40, at.y + 30);
+    await expect(page.getByLabel("Latitude")).not.toHaveValue(latBefore);
+  });
+
+  test("Scenario: Not while saving, then Save", async ({ page }) => {
+    const state = await editKampala(page);
+    await page.getByLabel("Name (required)").fill("Renamed Rollout");
+    const release = gate(state);
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    const latBefore = await page.getByLabel("Latitude").inputValue();
+    const at = await draftPinAt(page);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x + 40, at.y + 30, { steps: 5 });
+    await page.mouse.up();
+    expect(await page.getByLabel("Latitude").inputValue()).toBe(latBefore);
+    release();
+    await expect(page.getByRole("heading", { name: "Renamed Rollout" })).toBeVisible();
+    await expect.poll(() => draftPins(page)).toEqual([]);
+    await expect.poll(() => mapMarker(page, ids.kampala)).toBeTruthy();
   });
 });

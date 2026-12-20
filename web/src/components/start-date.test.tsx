@@ -33,6 +33,11 @@ function renderForm(markerId?: string) {
       snapshot={SNAPSHOT}
       admin={false}
       map={null}
+      draftFeature={(m) => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: [m.longitude, m.latitude] },
+        properties: {},
+      })}
       onSaved={() => {}}
       onChanged={() => {}}
       onClose={() => {}}

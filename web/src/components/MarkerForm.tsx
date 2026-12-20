@@ -1,4 +1,4 @@
-import { Marker as MapPin, type Map as MapLibreMap } from "maplibre-gl";
+import type { Map as MapLibreMap } from "maplibre-gl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AtlasSnapshot, PublicMarker, Role } from "@openmrs-atlas/shared";
 import { OTHER, OTHER_MAX_LENGTH } from "@openmrs-atlas/shared/lookups";
@@ -15,6 +15,7 @@ import { searchPlaces, type Place } from "../lib/places.ts";
 import { FIRST_START_YEAR, MONTH_NAMES, joinStartDate, validStartYear } from "../lib/startDate.ts";
 import { rememberPending, takePending } from "../auth/pending.ts";
 import { AccountPicker } from "./AccountPicker.tsx";
+import { endsDrag, useDraftPin } from "../map/draftPin.ts";
 import { NotesField } from "../notes/NotesField.tsx";
 import { SharingControls } from "./SharingControls.tsx";
 import { useEscape } from "./useEscape.ts";
@@ -167,6 +168,8 @@ interface Props {
   snapshot: AtlasSnapshot;
   admin: boolean;
   map: MapLibreMap | null;
+  /** The map's pin for a marker, so the edited site looks as it will once saved. */
+  draftFeature: (marker: PublicMarker) => GeoJSON.Feature<GeoJSON.Point>;
   onSaved: (result: MarkerResult, id: string) => void;
   /** A change that keeps the form open, such as adding an editor. */
   onChanged: (result: MarkerResult, id: string) => void;
@@ -185,6 +188,7 @@ export function MarkerForm({
   snapshot,
   admin,
   map,
+  draftFeature,
   onSaved,
   onChanged,
   onClose,
@@ -298,7 +302,8 @@ export function MarkerForm({
     if (freshNeeded) freshSignIn.current?.focus();
   }, [freshNeeded]);
 
-  // The location: a draggable pin, placed by clicking the map or choosing a search result.
+  // The location: the site's pin, drawn as it will look once saved, placed by dragging it,
+  // clicking the map or choosing a search result (specs/marker-editing).
   const latitude = Number(values.latitude);
   const longitude = Number(values.longitude);
   const located =
@@ -306,54 +311,56 @@ export function MarkerForm({
     values.longitude !== "" &&
     Math.abs(latitude) <= 90 &&
     Math.abs(longitude) <= 180;
-  const pin = useRef<MapPin | null>(null);
   const place = useCallback((lat: number, lng: number) => {
     setValues((v) => ({ ...v, latitude: lat.toFixed(5), longitude: lng.toFixed(5) }));
   }, []);
 
   useEffect(() => {
     if (!map || !ready || locked) return;
-    const onClick = (e: { lngLat: { lat: number; lng: number } }) =>
+    const onClick = (e: { lngLat: { lat: number; lng: number } }) => {
+      // Letting go of the pin isn't a click on the map below it.
+      if (endsDrag(map)) return;
       place(e.lngLat.lat, e.lngLat.lng);
+    };
     map.on("click", onClick);
     return () => {
       map.off("click", onClick);
     };
   }, [map, ready, locked, place]);
 
-  useEffect(() => {
-    // No pin without a form: a preview whose marker then fails to load has none.
-    if (!map || !located || !(ready || previewing)) {
-      pin.current?.remove();
-      pin.current = null;
-      return;
-    }
-    if (!pin.current) {
-      pin.current = new MapPin({ draggable: true, color: "#f3a712" }).setLngLat([
-        longitude,
-        latitude,
-      ]);
-      pin.current.on("dragend", () => {
-        const at = pin.current!.getLngLat();
-        place(at.lat, at.lng);
-      });
-      pin.current.addTo(map);
-    } else {
-      pin.current.setLngLat([longitude, latitude]);
-    }
-  }, [map, located, ready, previewing, latitude, longitude, place]);
-
-  useEffect(() => {
-    pin.current?.setDraggable(!locked);
-  }, [locked, located]);
-
-  useEffect(
-    () => () => {
-      pin.current?.remove();
-      pin.current = null;
-    },
-    [],
+  // No pin without a form: a preview whose marker then fails to load has none.
+  const showPin = located && (ready || previewing);
+  const siteCount = Number(values.site_count);
+  const draft = useMemo(
+    () =>
+      showPin
+        ? draftFeature({
+            id: markerId ?? "",
+            name: values.name ?? "",
+            latitude,
+            longitude,
+            type: values.type ?? "",
+            distribution: values.distribution || undefined,
+            openmrs_version: values.openmrs_version || undefined,
+            site_count: Number.isInteger(siteCount) && siteCount > 0 ? siteCount : undefined,
+            status: (values.status || "active") as PublicMarker["status"],
+          })
+        : undefined,
+    [
+      showPin,
+      draftFeature,
+      markerId,
+      values.name,
+      latitude,
+      longitude,
+      values.type,
+      values.distribution,
+      values.openmrs_version,
+      siteCount,
+      values.status,
+    ],
   );
+  useDraftPin(map, draft, { draggable: !locked && ready, onMove: place });
 
   // Place search
   const [placeQuery, setPlaceQuery] = useState("");

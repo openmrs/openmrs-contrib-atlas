@@ -28,6 +28,26 @@ const CLUSTER_COLOUR = "#3D4F6B";
 /** Present in both OpenFreeMap styles and the offline test style. */
 const FONT = ["Noto Sans Bold"];
 
+/** One marker as the map draws it. */
+export function toFeature(
+  m: PublicMarker,
+  colourBy: ColourBy,
+  colours: Map<string, string>,
+  now: Date,
+): GeoJSON.Feature<GeoJSON.Point> {
+  return {
+    type: "Feature",
+    geometry: { type: "Point", coordinates: [m.longitude, m.latitude] },
+    properties: {
+      id: m.id,
+      colour: colourOf(m, colourBy, colours),
+      opacity: opacityFor(m, now),
+      sites: m.site_count ?? 1,
+      closed: m.status === "closed",
+    },
+  };
+}
+
 export function toFeatures(
   markers: PublicMarker[],
   colourBy: ColourBy,
@@ -36,17 +56,7 @@ export function toFeatures(
 ): GeoJSON.FeatureCollection<GeoJSON.Point> {
   return {
     type: "FeatureCollection",
-    features: markers.map((m) => ({
-      type: "Feature",
-      geometry: { type: "Point", coordinates: [m.longitude, m.latitude] },
-      properties: {
-        id: m.id,
-        colour: colourOf(m, colourBy, colours),
-        opacity: opacityFor(m, now),
-        sites: m.site_count ?? 1,
-        closed: m.status === "closed",
-      },
-    })),
+    features: markers.map((m) => toFeature(m, colourBy, colours, now)),
   };
 }
 
@@ -175,36 +185,63 @@ export const layerSpecs: SymbolLayerSpecification[] = [
     paint: { "text-color": ["case", isClosed, "#3D4852", "#FFFFFF"] },
   },
   // The selected marker, larger and in a ring, above every other pin (filters set by AtlasMap).
-  {
-    id: LAYERS.selected,
-    type: "symbol",
-    source: SOURCE,
-    filter: noMarker,
-    layout: {
-      ...pinLayout,
-      "icon-image": [
-        "concat",
-        SELECTED_PREFIX,
-        ["case", isMulti, "plain-", "dot-"],
-        ["get", "colour"],
-      ] as ExpressionSpecification,
-      "icon-size": ["*", markerSize, SELECTED_SCALE],
-      // The image has room below the tip for the ring; this puts the tip on the marker.
-      "icon-offset": [0, SELECTED_BELOW],
-    },
-  },
-  {
-    id: LAYERS.selectedCount,
-    type: "symbol",
-    source: SOURCE,
-    filter: noMarker,
-    layout: {
-      ...countLayout,
-      // In the text, not the filter, which AtlasMap replaces with the selected marker's id.
-      "text-field": ["case", isMulti, ["to-string", ["get", "sites"]], ""],
-      "text-size": 13,
-      "text-offset": countOffset(MULTI_SIZE * SELECTED_SCALE, 13),
-    },
-    paint: { "text-color": ["case", isClosed, "#3D4852", "#FFFFFF"] },
-  },
+  ...selectedStyle(LAYERS.selected, LAYERS.selectedCount, SOURCE, noMarker),
 ];
+
+/**
+ * A marker drawn as selected: larger, in a ring. Used for the selected marker and for the site
+ * being edited (specs/marker-editing), so the two always look the same.
+ */
+export function selectedStyle(
+  id: string,
+  countId: string,
+  source: string,
+  filter?: ExpressionSpecification,
+): SymbolLayerSpecification[] {
+  return [
+    {
+      id,
+      type: "symbol",
+      source,
+      ...(filter ? { filter } : {}),
+      layout: {
+        ...pinLayout,
+        "icon-image": [
+          "concat",
+          SELECTED_PREFIX,
+          ["case", isMulti, "plain-", "dot-"],
+          ["get", "colour"],
+        ] as ExpressionSpecification,
+        "icon-size": ["*", markerSize, SELECTED_SCALE],
+        // The image has room below the tip for the ring; this puts the tip on the marker.
+        "icon-offset": [0, SELECTED_BELOW],
+      },
+    },
+    {
+      id: countId,
+      type: "symbol",
+      source,
+      ...(filter ? { filter } : {}),
+      layout: {
+        ...countLayout,
+        // In the text, not the filter, which AtlasMap replaces with the selected marker's id.
+        "text-field": ["case", isMulti, ["to-string", ["get", "sites"]], ""],
+        "text-size": 13,
+        "text-offset": countOffset(MULTI_SIZE * SELECTED_SCALE, 13),
+      },
+      paint: { "text-color": ["case", isClosed, "#3D4852", "#FFFFFF"] },
+    },
+  ];
+}
+
+/** The site being edited: one feature, never clustered, drawn above everything. */
+export const DRAFT_SOURCE = "draft";
+export const DRAFT_LAYERS = { pin: "draft", count: "draft-count" } as const;
+
+export function draftSourceSpec(
+  data: GeoJSON.FeatureCollection<GeoJSON.Point>,
+): GeoJSONSourceSpecification {
+  return { type: "geojson", data };
+}
+
+export const draftLayerSpecs = selectedStyle(DRAFT_LAYERS.pin, DRAFT_LAYERS.count, DRAFT_SOURCE);

@@ -28,7 +28,7 @@ import { computeStats } from "./lib/stats.ts";
 import type { AtlasSnapshot, ColourBy, Filters, MapView, PublicMarker } from "./lib/types.ts";
 import { formatUrlState, parseUrlState, type SignedInPanel } from "./lib/urlState.ts";
 import { AtlasMap, revealMarker } from "./map/AtlasMap.tsx";
-import { toFeatures } from "./map/layers.ts";
+import { toFeature, toFeatures } from "./map/layers.ts";
 
 // Loaded only by people who open them, so the map's first load stays small.
 const ContactDialog = lazy(() =>
@@ -160,9 +160,27 @@ export function App({ signInError }: { signInError?: string }) {
     () => (snapshot ? palette(snapshot, colourBy) : new Map<string, string>()),
     [snapshot, colourBy],
   );
+  // The site being edited is drawn by the form from its values, so the map leaves out its saved
+  // pin until the form closes (specs/marker-editing).
+  const formShown = formOpen && Boolean(me || keepsForm) && Boolean(snapshot);
+  const editingId = formShown && panel === "edit" ? selectedId : undefined;
   const features = useMemo(
-    () => toFeatures(markers, colourBy, colours, now),
-    [markers, colourBy, colours, now],
+    () =>
+      toFeatures(
+        editingId ? markers.filter((m) => m.id !== editingId) : markers,
+        colourBy,
+        colours,
+        now,
+      ),
+    [markers, editingId, colourBy, colours, now],
+  );
+  /** The edited site's pin, coloured as the map colours it; full strength while edited. */
+  const draftFeature = useCallback(
+    (marker: PublicMarker) => {
+      const feature = toFeature(marker, colourBy, colours, now);
+      return { ...feature, properties: { ...feature.properties, opacity: 1 } };
+    },
+    [colourBy, colours, now],
   );
   const legend = useMemo(
     () => legendEntries(markers, colourBy, colours),
@@ -598,7 +616,7 @@ export function App({ signInError }: { signInError?: string }) {
               focusId={backFocus}
             />
           )}
-          {formOpen && (me || keepsForm) && snapshot && (
+          {formShown && snapshot && (
             <MarkerForm
               key={panel === "edit" ? selectedId : "add"}
               markerId={panel === "edit" ? selectedId : undefined}
@@ -608,6 +626,7 @@ export function App({ signInError }: { signInError?: string }) {
               sessionEnded={!me}
               myEmail={me?.email || undefined}
               map={map}
+              draftFeature={draftFeature}
               onSaved={(result, id) => {
                 // Adding, not editing, offers to share.
                 applyResult(id, result, panel === "add");
