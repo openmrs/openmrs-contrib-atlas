@@ -40,7 +40,7 @@
 ## 4. Integration
 
 - [x] 4.1 Run `npm test`, `npm run typecheck`, `npx eslint web service shared`, Prettier and `openspec validate claim-lapsed-sites --strict`, and verify they all pass.
-- [ ] 4.2 Push to `main`. When CI has passed, update staging on `gode` and check that `/health` reports the new commit.
+- [x] 4.2 Push to `main`. When CI has passed, update staging on `gode` and check that `/health` reports the new commit.
 
 ## Workflow follow-up
 

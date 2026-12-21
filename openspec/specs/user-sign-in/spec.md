@@ -140,7 +140,7 @@ Signing out SHALL end a kept sign-in in Keycloak as well as in the browser, so t
 - **THEN** Keycloak no longer lists an offline session for the Atlas from that sign-in, and opening the Atlas again shows "Sign in"
 
 ### Requirement: Weighty actions need a recent sign-in
-Offering a marker to a new owner, and any action a person may take only because they are an admin, SHALL need a sign-in within the last 10 minutes. Without one the service SHALL change nothing and answer 401 with the code `sign-in-again`. The site SHALL then send the person straight to sign in again with their password and, once they are back, SHALL finish the action by itself, in the same tab, for the same marker and input, within 10 minutes. Otherwise it SHALL ask, keeping what they typed.
+Offering a marker to a new owner, an owner approving a claim, and any action only an admin may take, SHALL need a sign-in within the last 10 minutes. Without one the service SHALL change nothing and answer 401 with the code `sign-in-again`. The site SHALL then send the person straight to sign in again with their password and, once they are back, SHALL finish the action by itself, in the same tab, for the same marker and input, within 10 minutes. Otherwise it SHALL ask, keeping what they typed.
 
 #### Scenario: Offering a transfer on a long sign-in
 - **WHEN** an owner who signed in three days ago offers their marker to a new owner
@@ -177,3 +177,11 @@ Offering a marker to a new owner, and any action a person may take only because 
 #### Scenario: Asked again after signing in
 - **WHEN** the service still answers `sign-in-again` for the finished action
 - **THEN** the person is shown the "please sign in again" prompt, with what they typed kept, and is not sent to sign in again by itself
+
+#### Scenario: Owner approves a claim on a long sign-in
+- **WHEN** an owner who signed in three days ago approves a claim on their marker
+- **THEN** nothing changes until they have signed in again, and then the approval is made by itself
+
+#### Scenario: Owner declines a claim
+- **WHEN** an owner who signed in three days ago declines a claim on their marker
+- **THEN** the claim is declined without asking them to sign in again
