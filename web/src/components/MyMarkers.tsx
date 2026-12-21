@@ -11,6 +11,7 @@ import {
   type MyMarker,
 } from "../lib/api.ts";
 import { siteDate } from "../lib/startDate.ts";
+import { NewTabIcon } from "./Icons.tsx";
 import { useEscape } from "./useEscape.ts";
 
 interface Props {
@@ -162,6 +163,18 @@ export function MyMarkers({
           <button type="button" className="secondary" onClick={onOwnership}>
             Ownership
           </button>
+        )}
+        {me.admin && me.sheetUrl && (
+          // The source sheet, for bulk edits: admins only, in a new tab.
+          <a
+            className="button secondary new-tab"
+            href={me.sheetUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Google Sheet (opens in a new tab)"
+          >
+            Google Sheet <NewTabIcon />
+          </a>
         )}
       </div>
       {error && (

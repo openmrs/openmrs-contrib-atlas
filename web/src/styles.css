@@ -129,6 +129,14 @@ a.button.secondary {
   color: var(--ink);
   border-color: var(--line);
 }
+a.button {
+  text-decoration: none;
+}
+a.button.new-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 button:disabled {
   opacity: 0.5;
   cursor: default;

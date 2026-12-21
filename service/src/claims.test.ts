@@ -761,3 +761,15 @@ describe("Claiming a lapsed site", () => {
     expect(toClaimant[0]!.text).toContain(NOW_OWNED);
   });
 });
+
+// The Atlas's Google Sheet, for admins' bulk edits.
+describe("The sheet's address in /me", () => {
+  it("goes to admins only", async () => {
+    const admin = (await (await call("admin:root", "GET", "/me")).json()) as { sheetUrl?: string };
+    expect(admin.sheetUrl).toBe("https://docs.google.com/spreadsheets/d/x/edit");
+    for (const who of ["jdoe", "asmith", "bjones"]) {
+      const other = (await (await call(who, "GET", "/me")).json()) as { sheetUrl?: string };
+      expect(other).not.toHaveProperty("sheetUrl");
+    }
+  });
+});

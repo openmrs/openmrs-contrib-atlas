@@ -154,7 +154,14 @@ export function createApi(deps: ApiDeps) {
     return body.username;
   }
 
-  api.get("/me", async (c) => c.json(await editor.me(c.get("person"))));
+  api.get("/me", async (c) => {
+    const person = c.get("person");
+    const me = await editor.me(person);
+    // Admins get the sheet's address, for bulk edits; the link opens only for accounts it's
+    // shared with, and it never goes to anyone else.
+    const sheetUrl = person.admin ? deps.notices?.sheetUrl : undefined;
+    return c.json(sheetUrl ? { ...me, sheetUrl } : me);
+  });
 
   // Every marker's owner and editors, for admins only (specs/ownership-review).
   api.get("/ownership", async (c) => c.json(await editor.ownership(c.get("person"))));

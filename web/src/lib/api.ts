@@ -84,6 +84,8 @@ export interface Me {
   claims?: MyClaim[];
   /** Claims they may decide: every one for admins, those on their own markers for an owner. */
   review?: ClaimToReview[];
+  /** Admins only: the Atlas's Google Sheet, for bulk edits. */
+  sheetUrl?: string;
 }
 
 const claimPath = (markerId: string, claimId?: string) =>

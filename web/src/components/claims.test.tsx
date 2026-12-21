@@ -284,3 +284,39 @@ describe("Claims on your sites", () => {
     );
   });
 });
+
+// The Atlas's Google Sheet, for admins' bulk edits.
+describe("Google Sheet link in My markers", () => {
+  const show = (fields: Partial<Me>) =>
+    render(
+      <MyMarkers
+        me={{ username: "root", admin: true, markers: [], offers: [], ...fields }}
+        onOpen={() => {}}
+        onResult={() => {}}
+        onChanged={() => {}}
+        onAdd={() => {}}
+        onSignOut={() => {}}
+        onClose={() => {}}
+      />,
+    );
+  const SHEET = "https://docs.google.com/spreadsheets/d/x/edit";
+
+  it("opens the sheet in a new tab, for admins", () => {
+    show({ sheetUrl: SHEET });
+    const link = screen.getByRole("link", { name: "Google Sheet (opens in a new tab)" });
+    expect(link.getAttribute("href")).toBe(SHEET);
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(link.textContent).toBe("Google Sheet ");
+  });
+
+  it("isn't shown to anyone else, or without an address", () => {
+    show({ admin: false, sheetUrl: SHEET });
+    expect(screen.queryByRole("link", { name: /Google Sheet/ })).toBeNull();
+  });
+
+  it("isn't shown to an admin without an address", () => {
+    show({});
+    expect(screen.queryByRole("link", { name: /Google Sheet/ })).toBeNull();
+  });
+});
