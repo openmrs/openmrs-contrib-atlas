@@ -85,10 +85,10 @@ and are never cached.
 | `DELETE /api/markers/:id/transfer`            | owner, admin          | Cancels the offer.                                                          |
 | `POST /api/markers/:id/transfer/accept`       | the offer's recipient | Accepts; the old owner becomes an editor.                                   |
 | `POST /api/markers/:id/transfer/decline`      | the offer's recipient | Declines.                                                                   |
-| `POST /api/markers/:id/claims`                | anyone signed in      | `{"message"}`: claims a marker with no owner.                               |
+| `POST /api/markers/:id/claims`                | anyone signed in      | `{"message"}`: claims a marker with no owner, or a lapsed one.              |
 | `DELETE /api/markers/:id/claims/:claim`       | the claimant          | Withdraws the claim.                                                        |
-| `POST /api/markers/:id/claims/:claim/approve` | admin                 | Makes the claimant the owner; declines other claims.                        |
-| `POST /api/markers/:id/claims/:claim/decline` | admin                 | `{"reason"}` (optional): declines the claim.                                |
+| `POST /api/markers/:id/claims/:claim/approve` | admin, or the owner   | Makes the claimant the owner; declines other claims.                        |
+| `POST /api/markers/:id/claims/:claim/decline` | admin, or the owner   | `{"reason"}` (optional): declines the claim.                                |
 | `POST /api/logos`                             | anyone signed in      | Stores a logo, returns its URL.                                             |
 
 Account searches need 3 characters and are limited to 30 a minute per person. Adding an editor,
@@ -113,11 +113,16 @@ Untrusted input (specs/marker-editing, specs/user-sign-in):
 - **Access tokens only.** A token must have `typ: Bearer`, so a Keycloak ID token is refused.
 
 Claims (specs/marker-claims) are rows in the sheet's private `claims` tab, kept with their
-decision. `GET /api/me` lists the markers a person may claim (`claimable`), their own pending
-`claims` and, for admins, every pending claim with its message (`review`). Each claim emails
-`NOTICE_EMAIL`; each decision emails the claimant, whose address is looked up in Keycloak during
-the admin's request and never stored or logged. An admin setting an owner in the form declines
-that marker's pending claims. A new environment's sheet needs `npm run setup:sheet` to add the tab.
+decision. A signed-in person who doesn't own a marker may claim it when it has no owner, or when
+it hasn't been confirmed for 12 months (as for "Needs confirming"); after a decline they wait 30
+days to claim it again. `GET /api/me` lists the markers a person may claim (`claimable`), when
+they may claim one again (`claimAgain`), their own pending `claims`, and the pending claims they
+may decide with their messages (`review`): every one for admins, those on their own markers for
+an owner. Each claim emails `NOTICE_EMAIL` and, for a marker with an owner, the owner; each
+decision emails the claimant. Addresses are looked up in Keycloak during the request and never
+stored or logged. Approving makes a previous owner an editor and cancels any open transfer
+offer. An admin setting an owner in the form, or an accepted transfer, declines that marker's
+pending claims. A new environment's sheet needs `npm run setup:sheet` to add the tab.
 
 `GET /api/ownership` (specs/ownership-review) answers admins only (`403` otherwise), with
 `{ markers: [{ id, name, country, status, owner, editors, transfer?: { to, expires_at }, claims:
@@ -353,7 +358,7 @@ These rules come from specs/user-sign-in.
   ends Keycloak's session. People can also revoke "offline access" for the Atlas on their
   Keycloak account page.
 - **Weighty actions need a sign-in within the last 10 minutes,** however long the session has
-  run: offering a marker to a new owner, and anything only admin rights allow (another person's
+  run: offering a marker to a new owner, an owner approving a claim, and anything only admin rights allow (another person's
   marker, setting an owner, editors or status, reviewing claims, `POST /reminders`). Without one,
   the service answers 401 with `{"code": "sign-in-again"}`. The site keeps what was typed and
   sends the person to Keycloak with `max_age=0` to enter their password. The time comes from the

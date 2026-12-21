@@ -27,6 +27,8 @@ export interface NewClaim {
   name: string;
   username: string;
   message: string;
+  /** The marker's owner, when it has one: they can decide the claim too. */
+  owner?: string;
 }
 
 export function renderClaimNotice(
@@ -41,6 +43,9 @@ export function renderClaimNotice(
     "How they are connected to the site:",
     claim.message,
     "",
+    ...(claim.owner
+      ? [`This site is owned by ${claim.owner}, who can also decide this claim.`, ""]
+      : []),
     `Approve or decline it on the map: ${url}`,
     `The claims tab in the sheet: ${config.sheetUrl}`,
     "",
@@ -50,9 +55,69 @@ export function renderClaimNotice(
   const html = emailPage([
     `${escapeHtml(claim.username)} has asked to become the owner of <strong>${escapeHtml(claim.name)}</strong> on the OpenMRS Atlas.`,
     `How they are connected to the site:<br><em>${quoted(claim.message)}</em>`,
+    ...(claim.owner
+      ? [`This site is owned by ${escapeHtml(claim.owner)}, who can also decide this claim.`]
+      : []),
     `${emailLink(url, "Approve or decline it on the map")} · ${emailLink(config.sheetUrl, "Open the sheet")}`,
   ]);
   return { subject, text, html };
+}
+
+/** The email to a marker's owner about a claim on it (specs/marker-claims). */
+export function renderOwnerClaimNotice(claim: NewClaim, siteUrl: string) {
+  const url = markerUrl(siteUrl, claim.marker_id);
+  const subject = `${claim.username} has asked to take over ${claim.name} on the OpenMRS Atlas`;
+  const text = [
+    `${claim.username} has asked to become the owner of ${claim.name} on the OpenMRS Atlas, which you own.`,
+    "The site hasn't been confirmed in over a year, so others can ask to take it over.",
+    "",
+    "How they are connected to the site:",
+    claim.message,
+    "",
+    "You, or an Atlas admin, can approve or decline the claim. If it is approved, you stay on as an editor.",
+    `Approve or decline it on the map: ${url}`,
+    "",
+    NO_REPLY_TEXT,
+    "",
+  ].join("\n");
+  const html = emailPage([
+    `${escapeHtml(claim.username)} has asked to become the owner of <strong>${escapeHtml(claim.name)}</strong> on the OpenMRS Atlas, which you own.`,
+    "The site hasn't been confirmed in over a year, so others can ask to take it over.",
+    `How they are connected to the site:<br><em>${quoted(claim.message)}</em>`,
+    "You, or an Atlas admin, can approve or decline the claim. If it is approved, you stay on as an editor.",
+    emailLink(url, "Approve or decline it on the map"),
+  ]);
+  return { subject, text, html };
+}
+
+/**
+ * Tells a marker's owner about a claim on it. The address comes from Keycloak inside the
+ * claimant's signed-in request and goes no further than the mailer; a disabled account, or one
+ * with no email, gets nothing. Failures are logged and swallowed.
+ */
+export async function sendOwnerClaimNotice(
+  config: Pick<NoticeConfig, "mailer" | "siteUrl">,
+  accounts: Accounts | undefined,
+  claim: NewClaim,
+): Promise<void> {
+  if (!claim.owner) return;
+  const log = (event: string, extra: Record<string, unknown> = {}) =>
+    console.error(JSON.stringify({ event, marker: claim.marker_id, ...extra }));
+  try {
+    const account = accounts ? await accounts.lookup(claim.owner) : undefined;
+    if (!account?.enabled || !account.email) {
+      log("claim-owner-no-email");
+      return;
+    }
+    await config.mailer.send({
+      to: account.email,
+      ...renderOwnerClaimNotice(claim, config.siteUrl),
+      kind: "claim-owner-notice",
+      markers: [claim.marker_id],
+    });
+  } catch (err) {
+    log("claim-owner-notice-failed", { message: (err as Error).message });
+  }
 }
 
 /** Tells the notice address about a claim; logs and swallows any failure. */

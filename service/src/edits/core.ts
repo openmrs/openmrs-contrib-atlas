@@ -13,6 +13,7 @@ import {
   parseLookups,
   parseStartDate,
   text,
+  toIsoDate,
   toRawRows,
   type Cell,
   type FieldError,
@@ -131,6 +132,8 @@ export interface Claim {
   message: string;
   created_at: string;
   status: string;
+  /** ISO time of the decision, for the wait before claiming again; "" while pending. */
+  decided_at: string;
 }
 
 /** A decision the claimant must be told about, by email after the write. */
@@ -191,6 +194,7 @@ export class Tabs {
       message: text(cells.message),
       created_at: text(cells.created_at),
       status: text(cells.status),
+      decided_at: toIsoDate(cells.decided_at) ?? "",
     }));
     this.unsubscribed = toRawRows(values.unsubscribed, COLUMNS.unsubscribed, "unsubscribed").map(
       ({ row, cells }) => ({ row, username: normaliseUsername(text(cells.username)) }),

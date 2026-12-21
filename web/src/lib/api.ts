@@ -48,18 +48,22 @@ export interface Offer {
   expires_at: string;
 }
 
-/** One of the person's own claims, waiting for an admin (specs/marker-claims). */
+/** One of the person's own claims, waiting for a decision (specs/marker-claims). */
 export interface MyClaim {
   id: string;
   marker_id: string;
   name: string;
   created_at: string;
+  /** The marker has an owner, who may decide the claim too. */
+  owned?: boolean;
 }
 
-/** A pending claim as admins see it, with the claimant's message. */
+/** A pending claim as admins, and the marker's owner, see it, with the claimant's message. */
 export interface ClaimToReview extends MyClaim {
   username: string;
   message: string;
+  /** On a marker this person owns. */
+  mine?: boolean;
 }
 
 export interface Me {
@@ -71,10 +75,14 @@ export interface Me {
   reminders?: boolean;
   markers: MyMarker[];
   offers: Offer[];
-  /** Markers with no owner that this person may claim. */
+  /** Markers this person may claim: no owner, or an owner who let them lapse. */
   claimable?: string[];
+  /** Of `claimable`, those with an owner. */
+  lapsed?: string[];
+  /** Markers they may claim again on a date, after a decline. */
+  claimAgain?: { marker_id: string; until: string }[];
   claims?: MyClaim[];
-  /** Admins only: every pending claim. */
+  /** Claims they may decide: every one for admins, those on their own markers for an owner. */
   review?: ClaimToReview[];
 }
 

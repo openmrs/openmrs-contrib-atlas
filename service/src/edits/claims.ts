@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { normaliseUsername, text, type Cell, type Person } from "@openmrs-atlas/shared";
+import {
+  needsConfirming,
+  normaliseUsername,
+  text,
+  type Cell,
+  type Person,
+} from "@openmrs-atlas/shared";
 import {
   ANOTHER_APPROVED,
   ApiError,
@@ -16,40 +22,102 @@ import {
 } from "./core.ts";
 import { EditorBase } from "./editor-base.ts";
 
+/** How long a person waits to claim a site again after their claim on it was declined. */
+export const CLAIM_AGAIN_AFTER_DAYS = 30;
+const DAY_MS = 86_400_000;
+
+export type MayClaim =
+  { ok: true } | { ok: false; status: 404 | 409 | 429; error: string; until?: string };
+
+/**
+ * Who may claim which marker (specs/marker-claims, "Claim a site" and "Claim limits"): an active
+ * or closed marker the person doesn't own, with no owner or not confirmed for 12 months, and
+ * within the claim limits. Used by both `me` and the claim endpoint, so they agree.
+ */
+export function mayClaim(tabs: Tabs, person: Person, id: string, now: Date): MayClaim {
+  const marker = tabs.marker(id);
+  const status = text(marker?.cells.status);
+  if (!marker || (status !== "active" && status !== "closed")) {
+    return { ok: false, status: 404, error: "That marker was not found." };
+  }
+  const owner = normaliseUsername(tabs.privateOf(id)?.owner ?? "");
+  if (owner === person.username) {
+    return { ok: false, status: 409, error: "You already own this site." };
+  }
+  const confirmed = text(marker.cells.confirmed_at) || undefined;
+  if (owner && !needsConfirming(confirmed, now)) {
+    return { ok: false, status: 409, error: "This site has an owner who keeps it current." };
+  }
+  const mine = tabs.claims.filter((c) => c.username === person.username);
+  if (mine.some((c) => c.status === "pending" && c.marker_id === id)) {
+    return { ok: false, status: 409, error: "Your claim for this site is already waiting." };
+  }
+  const lastDecline = mine
+    .filter((c) => c.marker_id === id && c.status === "declined" && c.decided_at)
+    .map((c) => new Date(c.decided_at).getTime())
+    .filter((t) => !Number.isNaN(t))
+    .sort((a, b) => b - a)[0];
+  if (lastDecline !== undefined && now.getTime() < lastDecline + CLAIM_AGAIN_AFTER_DAYS * DAY_MS) {
+    const until = new Date(lastDecline + CLAIM_AGAIN_AFTER_DAYS * DAY_MS).toISOString();
+    return {
+      ok: false,
+      status: 429,
+      error: `Your last claim for this site was declined. You can claim it again on ${until.slice(0, 10)}.`,
+      until,
+    };
+  }
+  if (mine.filter((c) => c.status === "pending").length >= MAX_PENDING_CLAIMS) {
+    return {
+      ok: false,
+      status: 429,
+      error: `You have ${MAX_PENDING_CLAIMS} claims waiting. Please wait for them to be answered.`,
+    };
+  }
+  return { ok: true };
+}
+
 /** Claims on markers with no owner (specs/marker-claims). */
 export class Claims extends EditorBase {
-  /** Markers this person may claim now: public, no owner, and no claim of theirs waiting. */
-  /** Used by `me`. */
+  /** Markers this person may claim now (`mayClaim`). Used by `me`. */
   claimable(tabs: Tabs, person: Person): string[] {
-    const mine = new Set(
-      tabs
-        .pendingClaims()
-        .filter((c) => c.username === person.username)
-        .map((c) => c.marker_id),
-    );
+    const now = this.now();
     return tabs.markers
-      .filter((m) => {
-        const id = text(m.cells.id);
-        const status = text(m.cells.status);
-        return (
-          id !== "" &&
-          (status === "active" || status === "closed") &&
-          !tabs.privateOf(id)?.owner &&
-          !mine.has(id)
-        );
-      })
-      .map((m) => text(m.cells.id));
+      .map((m) => text(m.cells.id))
+      .filter((id) => id !== "" && mayClaim(tabs, person, id, now).ok);
   }
 
-  /** Asks for ownership of a marker with no owner (specs/marker-claims). */
+  /** Markers this person may claim again once 30 days have passed since a decline. */
+  claimAgain(tabs: Tabs, person: Person): { marker_id: string; until: string }[] {
+    const now = this.now();
+    const ids = new Set(
+      tabs.claims
+        .filter((c) => c.username === person.username && c.status === "declined")
+        .map((c) => c.marker_id),
+    );
+    return [...ids].flatMap((id) => {
+      const answer = mayClaim(tabs, person, id, now);
+      return !answer.ok && answer.until ? [{ marker_id: id, until: answer.until }] : [];
+    });
+  }
+
+  private isOwner(tabs: Tabs, person: Person, id: string): boolean {
+    const owner = normaliseUsername(tabs.privateOf(id)?.owner ?? "");
+    return owner !== "" && owner === person.username;
+  }
+
+  /** Admins decide any claim; an owner decides claims on their own marker. */
+  private canDecide(tabs: Tabs, person: Person, id: string): boolean {
+    if (person.admin) return true;
+    const owner = normaliseUsername(tabs.privateOf(id)?.owner ?? "");
+    return owner !== "" && owner === person.username;
+  }
+
+  /** Asks for ownership of a marker with no owner, or a lapsed one (specs/marker-claims). */
   async claim(person: Person, id: string, message: unknown) {
     const tabs = await this.tabs();
     const marker = tabs.marker(id);
     const status = text(marker?.cells.status);
     if (!marker || (status !== "active" && status !== "closed")) throw notFound();
-    if (tabs.privateOf(id)?.owner) {
-      throw new ApiError(409, { error: "This site already has an owner." });
-    }
     const text_ = typeof message === "string" ? message.trim() : "";
     if (!text_) {
       throw new ApiError(422, {
@@ -63,15 +131,8 @@ export class Claims extends EditorBase {
         errors: [{ field: "message", reason: `At most ${MAX_CLAIM_MESSAGE} characters.` }],
       });
     }
-    const mine = tabs.pendingClaims().filter((c) => c.username === person.username);
-    if (mine.some((c) => c.marker_id === id)) {
-      throw new ApiError(409, { error: "Your claim for this site is already waiting." });
-    }
-    if (mine.length >= MAX_PENDING_CLAIMS) {
-      throw new ApiError(429, {
-        error: `You have ${MAX_PENDING_CLAIMS} claims waiting. Please wait for an admin to answer them.`,
-      });
-    }
+    const allowed = mayClaim(tabs, person, id, this.now());
+    if (!allowed.ok) throw new ApiError(allowed.status, { error: allowed.error });
     const claim = {
       id: randomUUID(),
       marker_id: id,
@@ -86,7 +147,8 @@ export class Claims extends EditorBase {
     );
     // The message stays in the claims tab; the change log names only the claim.
     await this.log(person, id, "claim", [{ claim: claim.id }]);
-    return { claim, name: text(marker.cells.name) };
+    const owner = tabs.privateOf(id)?.owner || undefined;
+    return { claim, name: text(marker.cells.name), owner };
   }
 
   private pendingClaim(tabs: Tabs, id: string, claimId: string) {
@@ -152,21 +214,26 @@ export class Claims extends EditorBase {
     id: string,
     claimId: string,
   ): Promise<MarkerResult & { decisions: ClaimDecision[] }> {
-    if (!person.admin) throw forbidden();
+    // Giving a site away needs a recent sign-in, for an owner as for an admin (specs/user-sign-in).
     requireRecentSignIn(person, this.now());
     const tabs = await this.tabs();
     const marker = tabs.marker(id);
     if (!marker) throw notFound();
+    if (!this.canDecide(tabs, person, id)) throw forbidden();
     const claim = this.pendingClaim(tabs, id, claimId);
     const priv = tabs.privateOf(id);
-    if (priv?.owner) throw new ApiError(409, { error: "This site already has an owner." });
-    const editors = (priv?.editors ?? []).filter((e) => normaliseUsername(e) !== claim.username);
+    const previous = normaliseUsername(priv?.owner ?? "");
+    // The claimant leaves the editors; a previous owner stays on as one (specs/marker-claims).
+    const editors = [
+      ...(priv?.editors ?? []).map(normaliseUsername).filter((e) => e && e !== claim.username),
+      ...(previous && previous !== claim.username ? [previous] : []),
+    ].filter((e, i, all) => all.indexOf(e) === i);
     const result = await this.restartClock(tabs, marker, {
       privateCells: { owner: claim.username, editors: editors.join(",") },
       log: {
         person,
         action: "claim-approve",
-        fields: [{ claim: claim.id }, { field: "owner", from: "", to: claim.username }],
+        fields: [{ claim: claim.id }, { field: "owner", from: previous, to: claim.username }],
       },
     });
     await this.clearOffers(tabs, id);
@@ -189,8 +256,6 @@ export class Claims extends EditorBase {
     claimId: string,
     reason: unknown,
   ): Promise<ClaimDecision> {
-    if (!person.admin) throw forbidden();
-    requireRecentSignIn(person, this.now());
     if (reason !== undefined && typeof reason !== "string") {
       throw new ApiError(400, { error: "That request is not valid." });
     }
@@ -203,6 +268,9 @@ export class Claims extends EditorBase {
     }
     const tabs = await this.tabs();
     if (!tabs.marker(id)) throw notFound();
+    if (!this.canDecide(tabs, person, id)) throw forbidden();
+    // An admin acting as admin needs a recent sign-in; an owner declining on their own site doesn't.
+    if (!this.isOwner(tabs, person, id)) requireRecentSignIn(person, this.now());
     const claim = this.pendingClaim(tabs, id, claimId);
     const [decision] = await this.declineAll(tabs, person, id, [claim], why);
     return decision!;

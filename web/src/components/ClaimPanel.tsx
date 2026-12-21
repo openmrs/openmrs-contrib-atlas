@@ -33,11 +33,15 @@ const failed = (err: unknown) =>
 
 interface Props {
   markerId: string;
-  /** This person may claim the marker: it has no owner and they have no claim waiting. */
+  /** This person may claim the marker: no owner, or a lapsed one, and no claim of theirs waiting. */
   claimable: boolean;
-  /** Their own claim on it, waiting for an admin. */
+  /** It has an owner who hasn't confirmed it for a year (specs/marker-claims). */
+  lapsed?: boolean;
+  /** After a declined claim, when this person may claim it again (an ISO time). */
+  claimAgain?: string;
+  /** Their own claim on it, waiting for a decision. */
   mine?: MyClaim;
-  /** Admins: the claims waiting on this marker. */
+  /** Admins, and the marker's owner: the claims waiting on it. */
   review: ClaimToReview[];
   /** Reload what the service says about this person. */
   onChanged: () => void;
@@ -65,10 +69,15 @@ function takeDecline(markerId: string): { claimId: string; reason: string } | un
   }
 }
 
-/** Claiming a marker with no owner, and the admin's review of claims (specs/marker-claims). */
+/**
+ * Claiming a marker with no owner or a lapsed one, and the review of claims by admins and the
+ * marker's owner (specs/marker-claims).
+ */
 export function ClaimPanel({
   markerId,
   claimable,
+  lapsed = false,
+  claimAgain,
   mine,
   review,
   onChanged,
@@ -87,11 +96,29 @@ export function ClaimPanel({
     );
   }
   if (mine) return <WaitingClaim markerId={markerId} claim={mine} onChanged={onChanged} />;
-  if (claimable) return <ClaimForm markerId={markerId} onChanged={onChanged} />;
+  if (claimable) return <ClaimForm markerId={markerId} lapsed={lapsed} onChanged={onChanged} />;
+  if (claimAgain && claimDate(claimAgain)) {
+    return (
+      <section className="claim" aria-label="Claim this site">
+        <p className="hint">
+          Your last claim for this site was declined. You can claim it again on{" "}
+          {claimDate(claimAgain)}.
+        </p>
+      </section>
+    );
+  }
   return null;
 }
 
-function ClaimForm({ markerId, onChanged }: { markerId: string; onChanged: () => void }) {
+function ClaimForm({
+  markerId,
+  lapsed,
+  onChanged,
+}: {
+  markerId: string;
+  lapsed: boolean;
+  onChanged: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -106,7 +133,9 @@ function ClaimForm({ markerId, onChanged }: { markerId: string; onChanged: () =>
     return (
       <section className="claim" aria-label="Claim this site">
         <p className="hint">
-          This site has no owner on the Atlas. If you run it, you can claim it.
+          {lapsed
+            ? "This site hasn't been confirmed in over a year. If you run it now, you can ask to take it over."
+            : "This site has no owner on the Atlas. If you run it, you can claim it."}
         </p>
         <button type="button" className="secondary" onClick={() => setOpen(true)}>
           Claim this site
@@ -148,8 +177,8 @@ function ClaimForm({ markerId, onChanged }: { markerId: string; onChanged: () =>
         onChange={(e) => setMessage(e.target.value)}
       />
       <p className="hint" id="claim-message-hint">
-        An admin reads this before making you the owner. {message.length} of{" "}
-        {MAX_MESSAGE.toLocaleString("en")} characters.
+        {lapsed ? "The owner or an admin" : "An admin"} reads this before making you the owner.{" "}
+        {message.length} of {MAX_MESSAGE.toLocaleString("en")} characters.
       </p>
       {error && (
         <p className="error" role="alert">
@@ -201,7 +230,9 @@ function WaitingClaim({
 
   return (
     <section className="claim" aria-label="Your claim">
-      <p role="status">Your claim is waiting for an admin.</p>
+      <p role="status">
+        Your claim is waiting for {claim.owned ? "the owner or an admin" : "an admin"}.
+      </p>
       {error && (
         <p className="error" role="alert">
           {error}

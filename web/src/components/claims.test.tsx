@@ -200,3 +200,87 @@ describe("Claims in My markers", () => {
     expect(screen.queryByRole("heading", { name: "Claims to review" })).toBeNull();
   });
 });
+
+// specs/marker-claims, claims on sites whose owner let them lapse
+describe("Claims on lapsed sites", () => {
+  it("Scenario: Claiming a lapsed site (the prompt says so)", async () => {
+    panel({ claimable: true, lapsed: true });
+    expect(screen.getByText(/hasn't been confirmed in over a year/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Claim this site" }));
+    expect(screen.getByText(/The owner or an admin reads this/)).toBeTruthy();
+  });
+
+  it("an orphan keeps its own wording", () => {
+    panel({ claimable: true });
+    expect(screen.getByText(/This site has no owner on the Atlas/)).toBeTruthy();
+  });
+
+  it("waits for the owner or an admin on an owned site", () => {
+    panel({ mine: { ...MINE, owned: true } });
+    expect(screen.getByRole("status").textContent).toBe(
+      "Your claim is waiting for the owner or an admin.",
+    );
+  });
+
+  it("Scenario: Claiming again after a decline", () => {
+    panel({ claimAgain: "2027-01-20T12:00:00.000Z" });
+    expect(screen.getByText(/You can claim it again on January 20, 2027/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Claim this site" })).toBeNull();
+  });
+
+  it("Scenario: Owner opens their claimed site", () => {
+    panel({ review: [{ ...REVIEW[0]!, mine: true }] });
+    expect(screen.getByRole("button", { name: /Approve/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Decline/ })).toBeTruthy();
+  });
+});
+
+// specs/marker-ownership, "Claims on your sites"
+describe("Claims on your sites", () => {
+  const me = (fields: Partial<Me>): Me => ({
+    username: "jdoe",
+    admin: false,
+    markers: [],
+    offers: [],
+    ...fields,
+  });
+  const show = (m: Me) => {
+    const onOpen = vi.fn();
+    render(
+      <MyMarkers
+        me={m}
+        onOpen={onOpen}
+        onResult={() => {}}
+        onChanged={() => {}}
+        onAdd={() => {}}
+        onSignOut={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    return { onOpen };
+  };
+
+  it("Scenario: A claim on my site", async () => {
+    const { onOpen } = show(me({ review: [{ ...REVIEW[0]!, mine: true }] }));
+    const section = screen.getByRole("region", { name: "Claims on your sites" });
+    expect(section.textContent).toContain("Claimed by asmith on November 1, 2026.");
+    expect(screen.queryByRole("heading", { name: "Claims to review" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Clinic" }));
+    expect(onOpen).toHaveBeenCalledWith("m1");
+  });
+
+  it("Scenario: No claims", () => {
+    show(me({}));
+    expect(screen.queryByRole("heading", { name: "Claims on your sites" })).toBeNull();
+  });
+
+  it("an admin sees their own sites' claims apart from the rest", () => {
+    show(me({ admin: true, review: [{ ...REVIEW[0]!, mine: true }, REVIEW[1]!] }));
+    expect(screen.getByRole("region", { name: "Claims on your sites" }).textContent).toContain(
+      "asmith",
+    );
+    expect(screen.getByRole("region", { name: "Claims to review" }).textContent).toContain(
+      "bjones",
+    );
+  });
+});

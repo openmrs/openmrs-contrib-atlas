@@ -14,7 +14,7 @@ import { AccountsUnavailable, type Accounts } from "./accounts.ts";
 import { accountsUnavailable, type TransferNotice } from "./edits/index.ts";
 import type { PersonVerifier } from "./keycloak.ts";
 import { MAX_LOGO_BYTES, logoName, logoPrefix, processLogo, type LogoStore } from "./logos.ts";
-import { sendClaimDecisions, sendClaimNotice } from "./claims-mail.ts";
+import { sendClaimDecisions, sendClaimNotice, sendOwnerClaimNotice } from "./claims-mail.ts";
 import { sendNotice, type NoticeConfig } from "./notices.ts";
 import { sendTransferEmail } from "./transfer-mail.ts";
 import { ADDS_PER_DAY, DailyLimit, MinuteLimit, UPLOADS_PER_DAY } from "./limits.ts";
@@ -276,10 +276,12 @@ export function createApi(deps: ApiDeps) {
   });
 
   api.post("/markers/:id/transfer/accept", async (c) => {
-    const { transfer, ...result } = await write(() =>
+    const { transfer, decisions, ...result } = await write(() =>
       editor.accept(c.get("person"), c.req.param("id")),
     );
     await tellTransfer(transfer);
+    // Claims pending on the site are declined: it now has an owner (specs/marker-claims).
+    await tellClaimants(decisions);
     return c.json(result);
   });
 
@@ -291,20 +293,26 @@ export function createApi(deps: ApiDeps) {
     return c.json({ ok: true });
   });
 
-  // Claims on markers with no owner (specs/marker-claims).
+  // Claims on markers with no owner, or a lapsed one (specs/marker-claims).
   api.post("/markers/:id/claims", small, async (c) => {
     const body = (await jsonBody(c)) as { message?: unknown } | null;
     const person = c.get("person");
-    const { claim, name } = await deps.queue.run(() =>
+    const { claim, name, owner } = await deps.queue.run(() =>
       editor.claim(person, c.req.param("id"), body?.message),
     );
     if (deps.notices) {
-      await sendClaimNotice(deps.notices, {
+      const notice = {
         marker_id: claim.marker_id,
         name,
         username: claim.username,
         message: claim.message,
-      });
+        owner,
+      };
+      // The admins, and the owner of a lapsed site (specs/marker-claims).
+      await Promise.all([
+        sendClaimNotice(deps.notices, notice),
+        sendOwnerClaimNotice(deps.notices, deps.accounts, notice),
+      ]);
     }
     return c.json({ claim: { id: claim.id, marker_id: claim.marker_id } }, 201);
   });

@@ -21,7 +21,14 @@ interface State {
     markers: unknown[];
     offers: unknown[];
     claimable: string[];
-    claims: { id: string; marker_id: string; name: string; created_at: string }[];
+    lapsed?: string[];
+    claims: {
+      id: string;
+      marker_id: string;
+      name: string;
+      created_at: string;
+      owned?: boolean;
+    }[];
     review?: {
       id: string;
       marker_id: string;
@@ -29,21 +36,33 @@ interface State {
       username: string;
       message: string;
       created_at: string;
+      mine?: boolean;
     }[];
   };
   requests: { method: string; path: string; body: unknown }[];
 }
 
-async function stubApi(page: Page, admin = false): Promise<State> {
+/**
+ * `admin`: root, reviewing bjones's claim. `owner`: jdoe, whose lapsed Makerere bjones has
+ * claimed. `lapsed`: bjones, who may claim Makerere from its lapsed owner. Otherwise bjones may
+ * claim Makerere, which has no owner.
+ */
+async function stubApi(
+  page: Page,
+  role: boolean | "admin" | "owner" | "lapsed" = false,
+): Promise<State> {
+  const admin = role === true || role === "admin";
+  const reviewer = admin || role === "owner";
   const state: State = {
     me: {
-      username: admin ? "root" : "bjones",
+      username: admin ? "root" : role === "owner" ? "jdoe" : "bjones",
       admin,
       markers: [],
       offers: [],
-      claimable: admin ? [] : [ids.makerere],
+      claimable: reviewer ? [] : [ids.makerere],
+      ...(role === "lapsed" ? { lapsed: [ids.makerere] } : {}),
       claims: [],
-      ...(admin
+      ...(reviewer
         ? {
             review: [
               {
@@ -53,6 +72,7 @@ async function stubApi(page: Page, admin = false): Promise<State> {
                 username: "bjones",
                 message: "I run the EMR at Makerere",
                 created_at: NOW,
+                ...(role === "owner" ? { mine: true } : {}),
               },
             ],
           }
@@ -74,7 +94,13 @@ async function stubApi(page: Page, admin = false): Promise<State> {
     if (path === claims && method === "POST") {
       state.me.claimable = [];
       state.me.claims = [
-        { id: "c9", marker_id: ids.makerere, name: makerere.name, created_at: NOW },
+        {
+          id: "c9",
+          marker_id: ids.makerere,
+          name: makerere.name,
+          created_at: NOW,
+          ...(role === "lapsed" ? { owned: true } : {}),
+        },
       ];
       return json(201, { claim: { id: "c9", marker_id: ids.makerere } });
     }
@@ -244,5 +270,51 @@ test.describe("Reviewing a claim on a long sign-in", () => {
       path: `/markers/${ids.makerere}/claims/c1/decline`,
       body: { reason: "Ask your country lead" },
     });
+  });
+});
+
+// specs/marker-claims: claiming a site whose owner let it lapse, and the owner deciding.
+test.describe("Claiming a lapsed site", () => {
+  test("Scenario: Claiming a lapsed site", async ({ page }) => {
+    await signedIn(page, "bjones");
+    await stubApi(page, "lapsed");
+    await page.goto(openMakerere);
+    await expect(details(page)).toContainText("hasn't been confirmed in over a year");
+    await details(page).getByRole("button", { name: "Claim this site" }).click();
+    await expect(details(page)).toContainText("The owner or an admin reads this");
+    await page.getByLabel("How are you connected to this site?").fill("I run the EMR at Makerere");
+    await page.getByRole("button", { name: "Send claim" }).click();
+    await expect(details(page).getByRole("status")).toHaveText(
+      "Your claim is waiting for the owner or an admin.",
+    );
+  });
+
+  test("Scenario: Owner approves a claim, after signing in again", async ({ page }) => {
+    await signedIn(page, "jdoe");
+    await page.addInitScript(() => localStorage.setItem("atlas.e2e.account", "jdoe"));
+    const state = await stubApi(page, "owner");
+    let asked = false;
+    await page.route("**/api/markers/*/claims/c1/approve", (route) => {
+      if (asked) return route.fallback();
+      asked = true;
+      return route.fulfill({
+        status: 401,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "Please sign in again to do this.", code: "sign-in-again" }),
+      });
+    });
+    await page.goto("/?panel=mine");
+    const mine = page.getByRole("complementary", { name: "My markers" });
+    const section = mine.getByRole("region", { name: "Claims on your sites" });
+    await expect(section).toContainText("Claimed by bjones on November 1, 2026.");
+    await expect(mine.getByRole("region", { name: "Claims to review" })).toHaveCount(0);
+    await section.getByRole("button", { name: "Makerere Research Clinic" }).click();
+    await expect(details(page)).toContainText("I run the EMR at Makerere");
+    await details(page).getByRole("button", { name: "Approve bjones's claim" }).click();
+    // Straight to sign in, and the approval is made on the way back.
+    await expect
+      .poll(() => state.requests.filter((r) => r.path.endsWith("/claims/c1/approve")).length)
+      .toBe(1);
+    await expect(details(page).getByRole("heading", { name: "A claim to review" })).toHaveCount(0);
   });
 });

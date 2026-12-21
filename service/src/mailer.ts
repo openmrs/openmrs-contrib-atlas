@@ -9,6 +9,7 @@ export type EmailKind =
   | "reminder"
   | "notice"
   | "claim-notice"
+  | "claim-owner-notice"
   | "claim-decision"
   | "transfer-offer"
   | "transfer-accepted"

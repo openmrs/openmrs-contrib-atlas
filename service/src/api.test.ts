@@ -93,6 +93,8 @@ describe("Add a marker", () => {
   // specs/marker-editing: An added marker always has its owner
   it("Scenario: Second write fails", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    // The sample marker, confirmed now, can't be claimed; only a stray new marker could be.
+    sheet.setMarker("confirmed_at", NOW_ISO);
     const markersBefore = sheet.tabs.markers!.length;
     const published = bucket.files.size;
     sheet.failAppendTo = "markers";

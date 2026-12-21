@@ -568,6 +568,8 @@ export function App({ signInError }: { signInError?: string }) {
                 key={`claim-${selected.id}`}
                 markerId={selected.id}
                 claimable={me.claimable?.includes(selected.id) ?? false}
+                lapsed={me.lapsed?.includes(selected.id) ?? false}
+                claimAgain={me.claimAgain?.find((c) => c.marker_id === selected.id)?.until}
                 mine={me.claims?.find((c) => c.marker_id === selected.id)}
                 review={me.review?.filter((c) => c.marker_id === selected.id) ?? []}
                 onChanged={() => void refresh()}

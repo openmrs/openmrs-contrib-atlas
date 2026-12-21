@@ -121,6 +121,13 @@ function orphan() {
   sheet.tabs.private![1]![COLUMNS.private.indexOf("owner")] = "";
 }
 
+/** The sample marker (owned by jdoe) confirmed `monthsAgo` months before NOW. */
+function confirmedMonthsAgo(monthsAgo: number) {
+  const d = new Date(NOW);
+  d.setUTCMonth(d.getUTCMonth() - monthsAgo);
+  sheet.setMarker("confirmed_at", d.toISOString());
+}
+
 const claimCell = (field: string, row = 1): Cell =>
   sheet.tabs.claims![row]![COLUMNS.claims.indexOf(field as never)];
 
@@ -162,12 +169,13 @@ describe("Claim a marker with no owner", () => {
 
     const mine = await me("bjones");
     expect(mine.claims).toEqual([
-      { id: body.claim!.id, marker_id: ID, name: "Clinic", created_at: NOW_ISO },
+      { id: body.claim!.id, marker_id: ID, name: "Clinic", created_at: NOW_ISO, owned: false },
     ]);
     expect(mine.claimable).not.toContain(ID);
   });
 
-  it("Scenario: Marker with an owner", async () => {
+  it("Scenario: Marker with an owner (confirmed recently)", async () => {
+    confirmedMonthsAgo(3);
     expect((await me("bjones")).claimable).toEqual([]);
     const { res } = await claim("bjones");
     expect(res.status).toBe(409);
@@ -324,7 +332,7 @@ describe("Admins review claims", () => {
     orphan();
     await claim("asmith");
     const other = await me("bjones");
-    expect(other.review).toBeUndefined();
+    expect(other.review).toEqual([]);
     expect(other.claims).toEqual([]);
   });
 
@@ -413,10 +421,11 @@ describe("Approving a claim", () => {
     const { body } = await claim("bjones");
     sheet.tabs.private![1]![COLUMNS.private.indexOf("owner")] = "jdoe";
     const path = `/markers/${ID}/claims/${body.claim!.id}`;
-    expect((await call("admin:root", "POST", `${path}/approve`)).status).toBe(409);
-    expect(sheet.priv("owner")).toBe("jdoe");
-    expect((await call("admin:root", "POST", `${path}/decline`, {})).status).toBe(200);
-    expect(claimCell("status")).toBe("declined");
+    // As for any owned marker: the claimant becomes the owner, the owner an editor.
+    expect((await call("admin:root", "POST", `${path}/approve`)).status).toBe(200);
+    expect(sheet.priv("owner")).toBe("bjones");
+    expect(String(sheet.priv("editors")).split(",")).toEqual(["asmith", "jdoe"]);
+    expect(claimCell("status")).toBe("approved");
   });
 
   it("a second decision gets 410", async () => {
@@ -577,4 +586,178 @@ it("keeps claim columns in the order the sheet expects", () => {
     "decided_at",
     "reason",
   ]);
+});
+
+// specs/marker-claims, "Claim a site" and friends, for sites with an owner who let them lapse.
+// The sample marker is owned by jdoe, edited by asmith, and last confirmed in 2022.
+describe("Claiming a lapsed site", () => {
+  const path = (claimId: string) => `/markers/${ID}/claims/${claimId}`;
+
+  it("Scenario: Claiming a lapsed site", async () => {
+    expect((await me("bjones")).claimable).toEqual([ID]);
+    const { res } = await claim("bjones");
+    expect(res.status).toBe(201);
+    expect(claimCell("status")).toBe("pending");
+  });
+
+  it("Scenario: Own site", async () => {
+    expect((await me("jdoe")).claimable).toEqual([]);
+    expect((await claim("jdoe")).res.status).toBe(409);
+  });
+
+  it("Scenario: Editor of a lapsed site", async () => {
+    expect((await me("asmith")).claimable).toEqual([ID]);
+    expect((await claim("asmith")).res.status).toBe(201);
+  });
+
+  it("Scenario: never confirmed counts as lapsed; 12 months exactly too", async () => {
+    sheet.setMarker("confirmed_at", "");
+    expect((await me("bjones")).claimable).toEqual([ID]);
+    confirmedMonthsAgo(12);
+    expect((await me("bjones")).claimable).toEqual([ID]);
+    confirmedMonthsAgo(11);
+    expect((await me("bjones")).claimable).toEqual([]);
+  });
+
+  it("Scenario: Owner emailed, and Claim on an owned site", async () => {
+    await claim("bjones");
+    const toOwner = mailer.sent.filter((e) => e.to === "jane@example.org");
+    expect(toOwner).toHaveLength(1);
+    expect(toOwner[0]!.kind).toBe("claim-owner-notice");
+    expect(toOwner[0]!.text).toContain("bjones has asked to become the owner of Clinic");
+    expect(toOwner[0]!.text).toContain(MESSAGE);
+    expect(toOwner[0]!.text).toContain(`https://atlas.example.org/?marker=${ID}`);
+    const toAdmins = mailer.sent.filter((e) => e.to === "admins@example.org");
+    expect(toAdmins).toHaveLength(1);
+    expect(toAdmins[0]!.text).toContain(
+      "This site is owned by jdoe, who can also decide this claim.",
+    );
+  });
+
+  it("Scenario: Owner gone (disabled, or no email)", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    USERS.jdoe = { ...USERS.jdoe!, enabled: false };
+    try {
+      expect((await claim("bjones")).res.status).toBe(201);
+      expect(mailer.sent.map((e) => e.to)).toEqual(["admins@example.org"]);
+    } finally {
+      USERS.jdoe = { ...USERS.jdoe!, enabled: true };
+    }
+    // The owner's address is never logged.
+    for (const [line] of error.mock.calls) expect(String(line)).not.toContain("jane@example.org");
+  });
+
+  it("Scenario: Owner opens their claimed site (review on their own markers only)", async () => {
+    await claim("bjones");
+    const owner = await me("jdoe");
+    expect(owner.review).toMatchObject([{ username: "bjones", message: MESSAGE }]);
+    // asmith edits the site and sees no claims on it.
+    expect((await me("asmith")).review).toEqual([]);
+  });
+
+  it("Scenario: Owner approves a claim on their site (after a recent sign-in)", async () => {
+    const { body } = await claim("bjones");
+    const stale = await call("jdoe#60", "POST", `${path(body.claim!.id)}/approve`);
+    expect(stale.status).toBe(401);
+    expect(((await stale.json()) as { code?: string }).code).toBe("sign-in-again");
+    expect(sheet.priv("owner")).toBe("jdoe");
+    const res = await call("jdoe", "POST", `${path(body.claim!.id)}/approve`);
+    expect(res.status).toBe(200);
+    expect(sheet.priv("owner")).toBe("bjones");
+    expect(String(sheet.priv("editors")).split(",")).toEqual(["asmith", "jdoe"]);
+    expect(claimCell("decided_by")).toBe("jdoe");
+    expect(sheet.marker("confirmed_at")).toBe(NOW_ISO);
+    const log = sheet.lastChange();
+    expect(log).toMatchObject({ user: "jdoe", action: "claim-approve" });
+    expect(JSON.stringify(log.fields)).toContain('"from":"jdoe","to":"bjones"');
+  });
+
+  it("Scenario: Owner declines a claim (no fresh sign-in needed)", async () => {
+    const { body } = await claim("bjones");
+    const res = await call("jdoe#600", "POST", `${path(body.claim!.id)}/decline`, {
+      reason: "We still run this site; please contact me",
+    });
+    expect(res.status).toBe(200);
+    expect(claimCell("status")).toBe("declined");
+    const toClaimant = mailer.sent.filter((e) => e.to === "bo@example.org");
+    expect(toClaimant[0]!.text).toContain("We still run this site; please contact me");
+  });
+
+  it("Scenario: Editor's claim approved", async () => {
+    const { body } = await claim("asmith");
+    expect((await call("admin:root", "POST", `${path(body.claim!.id)}/approve`)).status).toBe(200);
+    expect(sheet.priv("owner")).toBe("asmith");
+    expect(String(sheet.priv("editors")).split(",")).toEqual(["jdoe"]);
+  });
+
+  it("Scenario: Non-admin tries to approve (editor or stranger)", async () => {
+    const { body } = await claim("bjones");
+    for (const who of ["asmith", "cnomail"]) {
+      expect((await call(who, "POST", `${path(body.claim!.id)}/approve`)).status).toBe(403);
+      expect((await call(who, "POST", `${path(body.claim!.id)}/decline`, {})).status).toBe(403);
+    }
+    expect(claimCell("status")).toBe("pending");
+  });
+
+  it("Scenario: Decided already", async () => {
+    const { body } = await claim("bjones");
+    expect((await call("admin:root", "POST", `${path(body.claim!.id)}/decline`, {})).status).toBe(
+      200,
+    );
+    expect((await call("jdoe", "POST", `${path(body.claim!.id)}/approve`)).status).toBe(410);
+    expect(sheet.priv("owner")).toBe("jdoe");
+  });
+
+  it("Scenario: Owner returns while a claim is pending", async () => {
+    const { body } = await claim("bjones");
+    expect((await call("jdoe", "POST", `/markers/${ID}/confirm`)).status).toBe(200);
+    expect(claimCell("status")).toBe("pending");
+    expect((await me("cnomail")).claimable).toEqual([]);
+    expect((await claim("cnomail")).res.status).toBe(409);
+    // It can still be decided.
+    expect((await call("jdoe", "POST", `${path(body.claim!.id)}/approve`)).status).toBe(200);
+  });
+
+  it("Scenario: Claiming again after a decline, and After 30 days", async () => {
+    const { body } = await claim("bjones");
+    await call("jdoe", "POST", `${path(body.claim!.id)}/decline`, {});
+    const waiting = await me("bjones");
+    expect(waiting.claimable).toEqual([]);
+    expect((waiting as Me & { claimAgain: unknown[] }).claimAgain).toEqual([
+      { marker_id: ID, until: new Date(NOW.getTime() + 30 * 86_400_000).toISOString() },
+    ]);
+    const refused = await claim("bjones");
+    expect(refused.res.status).toBe(429);
+    expect(refused.body.error).toContain("You can claim it again on");
+    // 31 days on.
+    sheet.tabs.claims![1]![COLUMNS.claims.indexOf("decided_at")] = new Date(
+      NOW.getTime() - 31 * 86_400_000,
+    ).toISOString();
+    expect((await me("bjones")).claimable).toEqual([ID]);
+  });
+
+  it("Scenario: Transfer offer pending", async () => {
+    // A claim first: making an offer confirms the site, which then can't be claimed.
+    const { body } = await claim("bjones");
+    expect(
+      (await call("jdoe", "POST", `/markers/${ID}/transfer`, { username: "cnomail" })).status,
+    ).toBe(200);
+    expect((await call("admin:root", "POST", `${path(body.claim!.id)}/approve`)).status).toBe(200);
+    expect(sheet.priv("owner")).toBe("bjones");
+    expect((await call("cnomail", "POST", `/markers/${ID}/transfer/accept`)).status).toBe(410);
+    expect(sheet.priv("owner")).toBe("bjones");
+  });
+
+  it("Scenario: Transfer accepted", async () => {
+    await claim("bjones");
+    await call("jdoe", "POST", `/markers/${ID}/transfer`, { username: "cnomail" });
+    mailer.sent = [];
+    expect((await call("cnomail", "POST", `/markers/${ID}/transfer/accept`)).status).toBe(200);
+    expect(sheet.priv("owner")).toBe("cnomail");
+    expect(claimCell("status")).toBe("declined");
+    expect(claimCell("reason")).toBe(NOW_OWNED);
+    const toClaimant = mailer.sent.filter((e) => e.to === "bo@example.org");
+    expect(toClaimant).toHaveLength(1);
+    expect(toClaimant[0]!.text).toContain(NOW_OWNED);
+  });
 });

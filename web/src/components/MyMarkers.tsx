@@ -28,6 +28,19 @@ interface Props {
   focusId?: string;
 }
 
+const dayMonthYear = new Intl.DateTimeFormat("en", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** "December 21, 2026", or "" for a date that can't be read. */
+function claimedOn(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? "" : dayMonthYear.format(date);
+}
+
 /** "Since 2016." or "Added to Atlas November 2012." (specs/marker-ownership). */
 function dateLine(marker: MyMarker): string {
   const dated = siteDate(marker);
@@ -105,6 +118,10 @@ export function MyMarkers({
   }
 
   const review = me.review ?? [];
+  // Claims on this person's own sites, which they may decide (specs/marker-ownership), and, for
+  // admins, every other claim.
+  const onMine = review.filter((c) => c.mine);
+  const toReview = review.filter((c) => !c.mine);
   const claims = me.claims ?? [];
 
   async function answer(id: string, verb: "accept" | "decline") {
@@ -152,11 +169,30 @@ export function MyMarkers({
           {error}
         </p>
       )}
-      {review.length > 0 && (
+      {onMine.length > 0 && (
+        <section aria-labelledby="claims-on-mine-heading">
+          <h3 id="claims-on-mine-heading">Claims on your sites</h3>
+          <ul className="marker-list">
+            {onMine.map((claim) => (
+              <li key={claim.id}>
+                <button type="button" className="link" onClick={() => onOpen(claim.marker_id)}>
+                  {claim.name || "(no name)"}
+                </button>
+                <p className="hint">
+                  Claimed by {claim.username}
+                  {claimedOn(claim.created_at) && ` on ${claimedOn(claim.created_at)}`}. Open it to
+                  approve or decline.
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {toReview.length > 0 && (
         <section aria-labelledby="review-heading">
           <h3 id="review-heading">Claims to review</h3>
           <ul className="marker-list">
-            {review.map((claim) => (
+            {toReview.map((claim) => (
               <li key={claim.id}>
                 <button type="button" className="link" onClick={() => onOpen(claim.marker_id)}>
                   {claim.name || "(no name)"}

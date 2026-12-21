@@ -85,7 +85,19 @@ export class MarkerEditor extends EditorBase {
     this.people.removeEditor(person, id, username);
   offer = (person: Person, id: string, username: string) => this.people.offer(person, id, username);
   cancelOffer = (person: Person, id: string) => this.people.cancelOffer(person, id);
-  accept = (person: Person, id: string) => this.people.accept(person, id);
+  /** Accepting a transfer also declines the marker's pending claims (specs/marker-claims). */
+  accept = async (person: Person, id: string) => {
+    const result = await this.people.accept(person, id);
+    const tabs = await this.tabs();
+    const decisions = await this.claimDesk.declineAll(
+      tabs,
+      person,
+      id,
+      tabs.pendingClaims(id),
+      NOW_OWNED,
+    );
+    return { ...result, decisions };
+  };
   decline = (person: Person, id: string) => this.people.decline(person, id);
 
   // Claims (claims.ts).
@@ -158,6 +170,10 @@ export class MarkerEditor extends EditorBase {
       markers,
       offers,
       claimable: this.claimDesk.claimable(tabs, person),
+      // Of those, the ones with an owner who let them lapse, for the details' wording.
+      lapsed: this.claimDesk
+        .claimable(tabs, person)
+        .filter((id) => Boolean(tabs.privateOf(id)?.owner)),
       claims: tabs
         .pendingClaims()
         .filter((c) => c.username === person.username)
@@ -166,20 +182,27 @@ export class MarkerEditor extends EditorBase {
           marker_id: c.marker_id,
           name: text(tabs.marker(c.marker_id)?.cells.name),
           created_at: c.created_at,
+          owned: Boolean(tabs.privateOf(c.marker_id)?.owner),
         })),
-      // Every pending claim, with its message, for admins only (specs/marker-claims).
-      ...(person.admin
-        ? {
-            review: tabs.pendingClaims().map((c) => ({
-              id: c.id,
-              marker_id: c.marker_id,
-              name: text(tabs.marker(c.marker_id)?.cells.name),
-              username: c.username,
-              message: c.message,
-              created_at: c.created_at,
-            })),
-          }
-        : {}),
+      claimAgain: this.claimDesk.claimAgain(tabs, person),
+      // Pending claims with their messages: every one for admins, and those on the person's own
+      // markers for an owner. Editors see none (specs/marker-claims, "Claims stay private").
+      review: tabs
+        .pendingClaims()
+        .filter(
+          (c) =>
+            person.admin ||
+            normaliseUsername(tabs.privateOf(c.marker_id)?.owner ?? "") === person.username,
+        )
+        .map((c) => ({
+          id: c.id,
+          marker_id: c.marker_id,
+          name: text(tabs.marker(c.marker_id)?.cells.name),
+          username: c.username,
+          message: c.message,
+          created_at: c.created_at,
+          mine: normaliseUsername(tabs.privateOf(c.marker_id)?.owner ?? "") === person.username,
+        })),
     };
   }
 
