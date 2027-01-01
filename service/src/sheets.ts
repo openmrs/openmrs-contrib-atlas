@@ -1,5 +1,5 @@
 import { auth, sheets as sheetsApi, type sheets_v4 } from "@googleapis/sheets";
-import { TABS, type Cell, type Problem } from "@openmrs-atlas/shared";
+import { FEED_SOURCE_ROWS, TABS, type Cell, type Problem } from "@openmrs-atlas/shared";
 import type { CellUpdate, EditStore, EditValues } from "./edits/index.ts";
 import type { SheetStore, SheetValues } from "./publish.ts";
 
@@ -43,7 +43,66 @@ export function sheetsClient(
       credentials,
       scopes: ["https://www.googleapis.com/auth/spreadsheets"],
     }),
+    retryConfig: SHEETS_RETRY,
   });
+}
+
+/** What the retry decision needs of a failed request. */
+export interface RetryableError {
+  response?: { status?: number };
+  config?: {
+    method?: string;
+    retryConfig?: { currentRetryAttempt?: number; retry?: number };
+  };
+}
+
+/** Methods that are safe to send again whatever happened to the first try. */
+const IDEMPOTENT = new Set(["GET", "HEAD", "PUT", "OPTIONS", "DELETE"]);
+
+/**
+ * Whether to send a failed Sheets request again. Every request the Atlas makes goes as one
+ * service account, so a burst of sign-ins can meet Google's per-minute quota (429). A 429 means
+ * Google did nothing, so any request, appends included, is safe to send again. Server errors and
+ * lost connections are retried only for methods that can't add a row twice.
+ */
+export function shouldRetrySheets(err: RetryableError): boolean {
+  const retry = err.config?.retryConfig;
+  if ((retry?.currentRetryAttempt ?? 0) >= (retry?.retry ?? 0)) return false;
+  const status = err.response?.status;
+  if (status === 429) return true;
+  const idempotent = IDEMPOTENT.has((err.config?.method ?? "GET").toUpperCase());
+  return idempotent && (status === undefined || status === 408 || status >= 500);
+}
+
+/** Up to 5 retries, waiting about 0.1, 0.5, 1.5, 3.5 and 7.5 s, and never past 30 s in all. */
+const SHEETS_RETRY = {
+  retry: 5,
+  noResponseRetries: 5,
+  retryDelayMultiplier: 2,
+  maxRetryDelay: 10_000,
+  totalTimeout: 30_000,
+  httpMethodsToRetry: ["GET", "HEAD", "PUT", "OPTIONS", "DELETE", "POST"],
+  shouldRetry: (err: unknown) => shouldRetrySheets(err as RetryableError),
+  onRetryAttempt: (err: unknown) => {
+    const e = err as RetryableError;
+    // The method and status only: never the request's data.
+    console.error(
+      JSON.stringify({
+        event: "sheets-retry",
+        method: e.config?.method ?? "",
+        status: e.response?.status ?? 0,
+        attempt: e.config?.retryConfig?.currentRetryAttempt ?? 0,
+      }),
+    );
+  },
+};
+
+/**
+ * The first data row to read from a tab of `rowCount` rows, to get its last `wanted` rows.
+ * Row 1 is the header.
+ */
+export function tailStart(rowCount: number, wanted: number): number {
+  return Math.max(2, rowCount - wanted + 1);
 }
 
 const READ_TABS = [TABS.markers, TABS.types, TABS.distributions, TABS.versions] as const;
@@ -78,16 +137,37 @@ export function googleSheetStore(
 
   return {
     async read(): Promise<SheetValues> {
-      const [markers, types, distributions, versions, changes] = await batchRead([
+      // The feed uses only the last rows of `changes`, which grows for ever; reading just those
+      // keeps a publish as quick in ten years as today.
+      const { data } = await client.spreadsheets.get({
+        spreadsheetId,
+        fields: "sheets.properties(title,gridProperties.rowCount)",
+      });
+      const rowCount =
+        data.sheets?.find((s) => s.properties?.title === TABS.changes)?.properties?.gridProperties
+          ?.rowCount ?? 0;
+      let wanted = FEED_SOURCE_ROWS;
+      let start = tailStart(rowCount, wanted);
+      const [markers, types, distributions, versions, header, tail] = await batchRead([
         ...READ_TABS,
-        TABS.changes,
+        `${TABS.changes}!1:1`,
+        `${TABS.changes}!${start}:${Math.max(start, rowCount)}`,
       ]);
+      let rows = tail!;
+      // Blank rows at the bottom of the grid (added by hand) leave fewer rows than the feed
+      // wants: read further back until there are enough, or none are left.
+      const filled = (r: Cell[][]) => r.filter((row) => row.some((c) => c !== "" && c != null));
+      while (filled(rows).length < FEED_SOURCE_ROWS && start > 2) {
+        wanted *= 2;
+        start = tailStart(rowCount, wanted);
+        rows = (await batchRead([`${TABS.changes}!${start}:${rowCount}`]))[0] ?? [];
+      }
       return {
         markers: markers!,
         types: types!,
         distributions: distributions!,
         versions: versions!,
-        changes: changes!,
+        changes: [...header!, ...filled(rows)],
       };
     },
 
